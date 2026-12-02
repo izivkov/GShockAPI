@@ -5,13 +5,17 @@ This library provides an API to communicate to the Casio G-Shock watches via the
 - Set Home Time (Home City)
 - Set Alarms
 - Set Reminders
-- Set watch's settings.
+- Set watch's settings
 - Get watch's name
 - Get watch's battery level
 - Get Watch's temperature
 - Get/Set watch's Timer
 - Get step count & LifeLog health data (DW-H5600, ABL-100 series)
+- Get workout tracking & activity session logs (DW-H5600)
+- Get sleep tracking & Nightly Recharge ANS metrics (DW-H5600)
+- Get body metrics ($SpO_2$, breathing exercises, cardio status, stairs)
 - Get/Set DW-H5600 watch faces, sound modes & smart alarms
+- Get/Set tide stations, port settings & tide records
 
 ## Supported Watch Models
 
@@ -69,7 +73,7 @@ The project is still WIP, but you can give it a try.
 
 ## Acknowledgments & Credits
 Special thanks to:
-- [ExcuseMi](https://github.com/ExcuseMi/CasioGShockSmartSync) for contributing code, reverse engineering, and research for DW-H5600 health data/settings protocols support.
+- [ExcuseMi](https://github.com/ExcuseMi/CasioGShockSmartSync) for contributing code, reverse engineering, and research for DW-H5600 health, workout, sleep, and tide data/settings protocols as well as Oceanus OCW-S7000 support.
 
 ## Support this project
 

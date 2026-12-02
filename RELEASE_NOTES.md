@@ -5,6 +5,17 @@
 - **Rich Health Metrics**: Decodes daily total step count, daily step goal, 24-hour hourly step buckets, energy expenditure (kcal), heart rate summary (min, max, average BPM), recent heart rate samples, and breakdown of daily activity times (walking, running, cycling, active, and still seconds).
 - **Self-Healing Sync & Fault Tolerance**: Added automatic retry mechanism (up to 3 attempts) and watchdog polling for missing or delayed watch responses during packet transfer. Real-time transfer status and diagnostics are exposed via `H5600HealthIO.status` and `lastError`.
 
+## 🏋️ DW-H5600 Workout & Activity Session Tracking
+- **Workout Transfer Engine**: Implemented `H5600WorkoutIO`, `H5600WorkoutTransfer`, and `H5600WorkoutDecoder` for reading, reassembling, and decoding full workout activity logs.
+- **Session Records & Metrics**: Decodes workout summary statistics, headers, session timestamps, distance, lap/mark records, speed, heart rate zones, and calories burned.
+
+## 😴 DW-H5600 Sleep, ANS & Body Metrics
+- **Sleep & Nightly Recharge**: Added `H5600SleepDecoder` for decoding sleep duration, sleep stages (light, deep, REM), sleep scores, and autonomic nervous system (ANS) / Nightly Recharge recovery data.
+- **SpO₂ & Body Readings**: Introduced `H5600BodyDecoder` supporting blood oxygen saturation ($SpO_2$), breathing exercise sessions, cardio load status, and stair/floor counts.
+
+## 🌊 Tide Stations & Port Settings
+- **Global Tide Predictions**: Introduced `TideTransferIO`, `TideStations`, and `TideRecords` to query and configure tide station locations, tide graphs, and ocean port settings across compatible models.
+
 ## ⌚ Watch Faces & Display Widget Control
 - **Dual Watch Face Mode Selection**: Supports switching between simple weekday view (`Face 1`) and customizable widget view (`Face 2`) via `getH5600WatchFaceNumber()` and `setH5600WatchFaceNumber()`.
 - **Display Widget Selection**: Configure active sub-display widget items via `getWatchFaceItem()` and `setWatchFaceItem()`. Supported widgets (`WatchFaceItem` enum):
@@ -29,12 +40,15 @@
 - **DW-H5600 Configuration IO**: Added dedicated `H5600SettingsIO` and `RawSettingIO` for reading and writing DW-H5600 watch settings.
 - **Sound Mode & Smart Alarm Customization**: Supports configuring Sound Mode (`MUTE`, `CUSTOM`, `VIBE_ONLY`), and Smart Alarm schedules (`hour`, `minute`, `enabled`, `snooze`, `windowMin`).
 
-## 🛠 Stability & Protocol Enhancements
-- **Button Response Routing**: Improved button press deferred state routing in `ButtonPressedIO` to handle pending requests safely across watch disconnects/reconnects.
-- **Always-Connected Query API**: Added `WatchInfo.isAlwaysConnected(watchName)` for querying whether a watch model maintains a persistent BLE connection.
+## ⌚ New Watch Support: Oceanus OCW-S7000
+- **Oceanus OCW-S7000 Integration**: Added model configuration for Oceanus OCW-S7000 (module 5701), leveraging the `OCW_S400` protocol mapping without scratchpad writes to preserve pairing parameters.
+
+## ⚡ Command Queueing & Thread-Safe Transactions
+- **Watch Queue Architecture**: Introduced `WatchQueue`, `CommandSpec`, `ConnectionSetup`, and `ConnectionKeepAlive` for robust BLE command queueing, connection verification (`InitCheck`), and notification subscriptions.
+- **Thread-Safe Setting Writes**: Implemented `WatchExchange` and `SafeSettingWrite` providing atomic, non-blocking read-modify-write transactions across all setting IO modules.
 
 ## 🙏 Acknowledgments & Credits
-- **Community Contribution**: Special thanks to [ExcuseMi](https://github.com/ExcuseMi/CasioGShockSmartSync) for contributing code, reverse engineering, and research for DW-H5600 health data/settings protocol support.
+- **Community Contribution**: Special thanks to [ExcuseMi](https://github.com/ExcuseMi/CasioGShockSmartSync) for contributing code, reverse engineering, and research for DW-H5600 health, workout, sleep, and tide data/settings protocols as well as Oceanus OCW-S7000 support.
 
 ---
 
