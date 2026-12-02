@@ -50,7 +50,7 @@ internal object AndroidSettingLink : SettingLink {
  * are the same exchange; [modifySafe] serializes read-modify-write per code, so two quick changes cannot undo each other.
  */
 object RawSettingIO {
-    private const val TRIES = 3
+    private const val TRIES = 1
 
     /** The watch answers a settings read within 10 s. */
     const val READ_TIMEOUT_MS = 10_000L
@@ -58,8 +58,8 @@ object RawSettingIO {
     // Seams for unit tests (a fake watch); production values below.
     @Volatile var link: SettingLink = AndroidSettingLink
     var tryTimeoutMs = 3_000L
-    var retryBaseDelayMs = 400L
-    var settleMs = 1_000L
+    var retryBaseDelayMs = 0L
+    var settleMs = 0L
 
     /** The result of [read]: the [frame] (code first), or the plain-words [failure]. */
     class Reply(val frame: ByteArray?, val failure: String?)
@@ -215,14 +215,19 @@ object RawSettingIO {
     private const val LOG_BYTES = 8
 
     /**
-     * Read, change only [touched] bytes, write (the write result must be OK), read back and compare, serialized per code.
-     * [change] gets a fresh copy of the frame and returns the frame to write, or null (refused) / an equal frame (no write).
+     * Read-modify-write one code, serialized per code. [change] gets a fresh frame copy and returns the frame to write,
+     * or null (refused) / an equal frame (no write). [matches] controls read-back verification and defaults to exact
+     * frame equality.
      */
     suspend fun modifySafe(
         code: Int,
         touched: Set<Int>,
+        matches: (back: ByteArray, expected: ByteArray) -> Boolean = { back, expected -> back.contentEquals(expected) },
         change: (ByteArray) -> ByteArray?,
-    ): SettingWriteResult = withLock(code) { safeWriter().update(code, touched) { change(it.copyOf()) } }
+    ): SettingWriteResult =
+        withLock(code) {
+            safeWriter().update(code, touched, matches = matches) { change(it.copyOf()) }
+        }
 
     /** The checked writer every setting write goes through: [read] defaults to [readFrame]. */
     fun safeWriter(read: suspend (Int) -> ByteArray? = ::readFrame): SafeSettingWrite =
