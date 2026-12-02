@@ -655,13 +655,13 @@ data object WatchInfo {
             put("ECB-40", WatchModel.ECB)
             put("ECB-S100", WatchModel.ECB)
             // Module 5638: ECB-2000
-            put("ECB-2000", WatchModel.ECB)
+            put("ECB-2000", WatchModel.GENERIC)
             // Module 5708: ECB-2300
-            put("ECB-2300", WatchModel.ECB)
+            put("ECB-2300", WatchModel.GENERIC)
             // Module 5688: ECB-2200
-            put("ECB-2200", WatchModel.ECB)
+            put("ECB-2200", WatchModel.GENERIC)
             // Module 5682: ECB-S10
-            put("ECB-S10", WatchModel.ECB)
+            put("ECB-S10", WatchModel.GENERIC)
             put("GW-BX5600", WatchModel.GW_BX5600)
             put("MTG-B1000", WatchModel.MTG_B1000)
             put("STB-1000", WatchModel.GENERIC)
