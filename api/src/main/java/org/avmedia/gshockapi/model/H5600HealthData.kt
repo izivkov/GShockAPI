@@ -49,11 +49,16 @@ data class H5600HealthData(
     val heartRateSlots: List<HeartRateSlot> = emptyList(),
 )
 
-/** One heart rate value of section 0x52: the start of its 2-minute slot (watch local time) and the bpm. */
+/**
+ * One heart rate value of section 0x52: the start of its 2-minute slot (watch local time), the bpm, and the watch's
+ * reliability of it (byte 1 of the record: 0, 25, 50, 75 or 100; null when the record says none, 254, or another value).
+ * The spikes after the watch is put on come with 0 or 25.
+ */
 @Keep
 data class HeartRateSlot(
     val time: java.time.LocalDateTime,
     val bpm: Int,
+    val reliability: Int? = null,
 )
 
 /** The newest closed day in the older shape: steps and energy in kcal. [restingCalories] has no source and stays null. */

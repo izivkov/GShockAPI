@@ -52,6 +52,9 @@ object H5600HealthDecoder {
     private const val RECORD_SIZE = 4
     private const val SLOT_MINUTES = 5L
     const val HR_SLOT_MINUTES = 2L
+
+    /** The reliability values a heart rate record can carry (byte 1); anything else, 254 among them, is none. */
+    val HR_RELIABILITY_STEPS = setOf(0, 25, 50, 75, 100)
     /** The largest valid 5-minute slot value (steps, or kcal x 128); above it the watch marks "no data". */
     private const val MAX_SLOT_VALUE = 65_500
     private const val ENERGY_SCALE = 128
@@ -349,8 +352,10 @@ object H5600HealthDecoder {
         return (0 until body.size / RECORD_SIZE).mapNotNull { i ->
             val bpm = body[i * RECORD_SIZE].toInt() and 0xFF
             if (bpm !in MIN_BPM..MAX_BPM) return@mapNotNull null
+            // Byte 1: the watch's reliability of the value, in steps of 25; 254 is "no data".
+            val reliability = (body[i * RECORD_SIZE + 1].toInt() and 0xFF).takeIf { it in HR_RELIABILITY_STEPS }
             val time = first.minusMinutes(HR_SLOT_MINUTES * i).atZoneSameInstant(zone).toLocalDateTime()
-            org.avmedia.gshockapi.model.HeartRateSlot(time, bpm)
+            org.avmedia.gshockapi.model.HeartRateSlot(time, bpm, reliability)
         }.reversed()
     }
 

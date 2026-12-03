@@ -156,4 +156,14 @@ class H5600HealthDecoderTest {
         assertEquals(62, data.h5600?.heartRate?.restingBpm)
         assertTrue(data.warnings.none { it.contains("differs") })
     }
+
+    @Test
+    fun eachHeartRateRecordCarriesItsReliability() {
+        // Newest first: 100, 75, 50, 25, 0, then 254 (no reliability) and a value outside the steps.
+        val records = listOf(100, 75, 50, 25, 0, 254, 33).map { byteArrayOf(80, it.toByte(), 0x00, 0x08) }
+        val f = frame(0x52, records)
+        val slots = H5600HealthDecoder.decode(notifications(header(0, 0), f), mapOf(0x52 to f.size), zone)!!.h5600!!.heartRateSlots
+        assertEquals(listOf(null, null, 0, 25, 50, 75, 100), slots.map { it.reliability })
+        assertEquals(List(7) { 80 }, slots.map { it.bpm })
+    }
 }
