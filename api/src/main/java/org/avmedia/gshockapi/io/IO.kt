@@ -7,11 +7,8 @@
 package org.avmedia.gshockapi.io
 
 import CachedIO
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothGattCharacteristic
 import org.avmedia.gshockapi.ble.GetSetMode
 import org.avmedia.gshockapi.casio.WatchLink
-import java.util.UUID
 
 // ============================================================================
 // Pure Functional Core: Command Conversion
@@ -27,28 +24,16 @@ object IOFunctional {
     /**
      * Pure converter: Converts hex string to Casio command byte array.
      *
-     * Takes a hex string (e.g., "1e05"), splits into pairs, converts each pair
-     * to a byte. Uses getOrDefault to handle invalid hex gracefully.
-     * No side effects - pure transformation.
+     * Takes a hex string (e.g., "1e05"), splits into pairs, and converts each pair to a byte.
      */
     fun toCasioCmd(bytesStr: String): ByteArray =
         bytesStr
             .chunked(2)
-            .map { str ->
-                runCatching { str.toInt(16).toByte() }
-                    .getOrDefault(str.toInt(16).toByte())
-            }
+            .map { it.toInt(16).toByte() }
             .toByteArray()
 }
 
 object IO {
-    private data class State(
-        val availableCharacteristics: Map<UUID, BluetoothGattCharacteristic>? = null,
-        var writer: ((BluetoothDevice, BluetoothGattCharacteristic, ByteArray) -> Unit)? = null,
-    )
-
-    private var state = State()
-
     enum class WatchButton {
         UPPER_LEFT,
         LOWER_LEFT,
@@ -70,8 +55,8 @@ object IO {
         writeCmd(GetSetMode.GET, request)
     }
 
+    @Deprecated("This method is a no-op and will be removed in a future release.")
     fun init() {
-        // NO-OP
     }
 
     fun writeCmd(

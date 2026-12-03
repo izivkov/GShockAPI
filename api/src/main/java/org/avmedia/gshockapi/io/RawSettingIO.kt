@@ -57,9 +57,11 @@ object RawSettingIO {
 
     // Seams for unit tests (a fake watch); production values below.
     @Volatile var link: SettingLink = AndroidSettingLink
-    var tryTimeoutMs = 3_000L
+    var tryTimeoutMs = READ_TIMEOUT_MS
     var retryBaseDelayMs = 0L
-    var settleMs = 0L
+
+    // The BLE write callback can precede the watch applying the setting; allow it to settle before read-back.
+    var settleMs = 1_000L
 
     /** The result of [read]: the [frame] (code first), or the plain-words [failure]. */
     class Reply(val frame: ByteArray?, val failure: String?)
@@ -83,8 +85,8 @@ object RawSettingIO {
     /** The default check of a code read: the answer is longer than the code and, for `3D 30`, names the same sub-request. */
     private fun answersRequest(
         request: ByteArray,
-        frame: IntArray,
-    ): Boolean = frame.size > 1 && (request.size < 2 || frame[1] == (request[1].toInt() and 0xFF))
+        frame: ByteArray,
+    ): Boolean = frame.size > 1 && (request.size < 2 || frame[1] == request[1])
 
     /** Reads packet [code] from the watch; throws after [tries] unanswered or refused tries. */
     suspend fun request(
@@ -128,7 +130,7 @@ object RawSettingIO {
     /** The answer to the default request of [code] as frame bytes (code first), or null; [read] says why. */
     suspend fun readFrame(code: Int): ByteArray? {
         val request = requestFor(code)
-        return read(request, READ_TIMEOUT_MS) { answersRequest(request, it.map { b -> b.toInt() and 0xFF }.toIntArray()) }.frame
+        return read(request, READ_TIMEOUT_MS) { answersRequest(request, it) }.frame
     }
 
     private suspend fun attempt(

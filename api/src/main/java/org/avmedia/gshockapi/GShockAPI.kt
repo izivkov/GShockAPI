@@ -1,5 +1,6 @@
 package org.avmedia.gshockapi
 
+import CachedIO
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.os.Build
@@ -32,6 +33,7 @@ import org.avmedia.gshockapi.model.ExerciseProfile
 import org.avmedia.gshockapi.model.Settings
 import org.avmedia.gshockapi.model.StepCounterData
 import org.avmedia.gshockapi.model.WatchFaceItem
+import org.json.JSONObject
 import timber.log.Timber
 import java.time.ZoneId
 
@@ -100,7 +102,6 @@ class GShockAPI(private val context: Context) : IGShockAPI {
 
     override suspend fun init(): Boolean {
         Timber.i(" >>> init called...")
-        IO.init()
 
         try {
             if (withTimeoutOrNull(INITIALIZATION_REQUEST_TIMEOUT_MS) { getAppInfo() } == null) {
@@ -701,6 +702,15 @@ class GShockAPI(private val context: Context) : IGShockAPI {
      */
     override fun setSettings(settings: Settings) {
         WatchInfo.protocol.setSettings(settings)
+    }
+
+    override suspend fun setHourlyChime(enabled: Boolean) {
+        if (H5600SettingsIO.isSupported()) {
+            H5600SettingsIO.setBasicSettings(JSONObject().put("hourlyChime", enabled))
+            CachedIO.remove("GET_SETTINGS")
+        } else {
+            super<IGShockAPI>.setHourlyChime(enabled)
+        }
     }
 
     /**

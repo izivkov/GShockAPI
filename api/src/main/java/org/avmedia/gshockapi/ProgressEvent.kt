@@ -10,6 +10,7 @@ import androidx.annotation.Keep
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -84,13 +85,15 @@ object ProgressEvents {
         )
 
     private data class State(
-        val subscribers: Set<String> = emptySet(),
         val eventMap: Map<String, Events> = emptyMap(),
         val reverseEventMap: Map<Events, String> = emptyMap(),
         val payloadMap: Map<String, Any?> = emptyMap(),
     )
 
     private var state: State = buildInitialState()
+    private val subscriberJobs = mutableMapOf<String, Job>()
+    private val subscriberLock = Any()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     // =========================================================================
     // Pure Functional Core
@@ -118,18 +121,6 @@ object ProgressEvents {
         )
     }
 
-    /** Pure: derive a new State with a subscriber added. */
-    private fun stateWithSubscriber(
-        current: State,
-        name: String,
-    ): State = current.copy(subscribers = current.subscribers + name)
-
-    /** Pure: derive a new State with a subscriber removed. */
-    private fun stateWithoutSubscriber(
-        current: State,
-        name: String,
-    ): State = current.copy(subscribers = current.subscribers - name)
-
     /** Pure: derive a new State with a payload set for a given event name. */
     private fun stateWithPayload(
         current: State,
@@ -154,17 +145,17 @@ object ProgressEvents {
             name: String,
             eventActions: Array<EventAction>,
         ) {
-            if (state.subscribers.contains(name)) {
-                return
+            synchronized(subscriberLock) {
+                if (subscriberJobs[name]?.isActive == true) return
+                subscriberJobs[name] = collectActions(name, eventActions)
             }
-            state = stateWithSubscriber(state, name)
-
-            collectActions(name, eventActions)
         }
 
         /** Stop listening. */
         fun stop(name: String) {
-            state = stateWithoutSubscriber(state, name)
+            synchronized(subscriberLock) {
+                subscriberJobs.remove(name)?.cancel()
+            }
         }
     }
 
@@ -188,7 +179,7 @@ object ProgressEvents {
         eventActions: Array<EventAction>,
     ): Job {
         val actionMap = eventActions.associateBy { it.label }
-        return CoroutineScope(Dispatchers.Main).launch {
+        return scope.launch {
             eventsFlow.collect { (event, _) ->
                 try {
                     state.reverseEventMap[event]?.let { eventName ->
@@ -237,7 +228,7 @@ object ProgressEvents {
 
         val event = state.eventMap[eventName] ?: return
 
-        CoroutineScope(Dispatchers.Main).launch {
+        scope.launch {
             eventsFlow.emit(event to payload)
         }
     }

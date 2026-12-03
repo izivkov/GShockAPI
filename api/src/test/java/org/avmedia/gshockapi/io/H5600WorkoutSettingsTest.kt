@@ -26,7 +26,10 @@ class H5600WorkoutSettingsTest {
     @Test
     fun requestIs54ZeroActivityItemZero() {
         assertArrayEquals(bytes(0x54, 0, 0x01, 0x40, 0), H5600WorkoutSettings.request(H5600WorkoutSettings.RUNNING, RunSettings.ITEM))
-        assertArrayEquals(bytes(0x54, 0, 0x0E, 0x55, 0), H5600WorkoutSettings.request(H5600WorkoutSettings.INTERVAL_TIMER, TrainingAlerts.ITEM))
+        assertArrayEquals(
+            bytes(0x54, 0, 0x0E, 0x55, 0),
+            H5600WorkoutSettings.request(H5600WorkoutSettings.INTERVAL_TIMER, TrainingAlerts.ITEM),
+        )
     }
 
     @Test
