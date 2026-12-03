@@ -128,4 +128,14 @@ class H5600SleepDecoderTest {
     fun withoutAZoneTheTimesStayUtc() {
         assertEquals(H5600SleepDecoder.decode(stageRecord(), fullNight()), H5600SleepDecoder.decode(stageRecord(), fullNight(), ZoneOffset.UTC))
     }
+
+    @Test
+    fun heartRateVariabilityFeFeIsNoData() {
+        // FE FE is 65278 as a u16: below the old 0xFFFE limit, it came out as a value.
+        val r = fullNight()
+        r[18] = 0xFE.toByte(); r[19] = 0xFE.toByte()
+        assertNull(H5600SleepDecoder.decode(null, r).night!!.heartRateVariability)
+        r[18] = 0xFF.toByte(); r[19] = 0xFF.toByte()
+        assertNull(H5600SleepDecoder.decode(null, r).night!!.heartRateVariability)
+    }
 }
