@@ -126,7 +126,13 @@ class H5600HealthDecoderTest {
         // max 156, min 47, resting 62 bpm.
         val body = ByteArray(94)
         body[15] = 0x62
-        fun putHms(offset: Int, hours: Int, minutes: Int, seconds: Int) {
+
+        fun putHms(
+            offset: Int,
+            hours: Int,
+            minutes: Int,
+            seconds: Int,
+        ) {
             body[offset] = hours.toByte()
             body[offset + 1] = minutes.toByte()
             body[offset + 2] = seconds.toByte()
@@ -140,11 +146,12 @@ class H5600HealthDecoderTest {
         body[90] = 0x2F
         body[92] = 0x3E
 
-        val data = H5600HealthDecoder.decode(
-            notifications(header(steps = 0, energy = 0), frame(0x65, listOf(body))),
-            mapOf(0x65 to 99),
-            zone,
-        )
+        val data =
+            H5600HealthDecoder.decode(
+                notifications(header(steps = 0, energy = 0), frame(0x65, listOf(body))),
+                mapOf(0x65 to 99),
+                zone,
+            )
 
         assertNotNull(data)
         assertEquals(2932, data!!.h5600?.activity?.walkSeconds)

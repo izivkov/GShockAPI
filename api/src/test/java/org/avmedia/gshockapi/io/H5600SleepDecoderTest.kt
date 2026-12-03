@@ -19,35 +19,55 @@ class H5600SleepDecoderTest {
     private fun fullNight(): ByteArray {
         val r = ByteArray(55) { 0xFE.toByte() }
         val b = ByteBuffer.wrap(r).order(ByteOrder.LITTLE_ENDIAN)
-        r[0] = bcd(26); r[1] = bcd(11); r[2] = bcd(21)
+        r[0] = bcd(26)
+        r[1] = bcd(11)
+        r[2] = bcd(21)
         r[3] = (-16).toByte()
-        r[5] = 3; r[6] = 4
-        r[12] = 52; r[13] = 55
-        b.putShort(14, 1100); b.putShort(16, 1150)
-        b.putShort(18, 48); b.putShort(20, 50)
-        b.putFloat(22, 14.5f); b.putFloat(26, 15.0f)
+        r[5] = 3
+        r[6] = 4
+        r[12] = 52
+        r[13] = 55
+        b.putShort(14, 1100)
+        b.putShort(16, 1150)
+        b.putShort(18, 48)
+        b.putShort(20, 50)
+        b.putFloat(22, 14.5f)
+        b.putFloat(26, 15.0f)
         r[30] = 82
-        r[34] = 7; r[35] = 12
+        r[34] = 7
+        r[35] = 12
         r[40] = 18
-        r[42] = 1; r[43] = 40
-        r[44] = 1; r[45] = 20
-        r[46] = 4; r[47] = 12
-        r[48] = 23; r[49] = 10
-        r[50] = 6; r[51] = 22
+        r[42] = 1
+        r[43] = 40
+        r[44] = 1
+        r[45] = 20
+        r[46] = 4
+        r[47] = 12
+        r[48] = 23
+        r[49] = 10
+        r[50] = 6
+        r[51] = 22
         return r
     }
 
     private fun stageRecord(): ByteArray {
         val r = ByteArray(2016)
         val b = ByteBuffer.wrap(r).order(ByteOrder.LITTLE_ENDIAN)
-        r[0] = bcd(26); r[1] = bcd(11); r[2] = bcd(21); r[3] = bcd(23); r[4] = bcd(10); r[5] = bcd(0)
+        r[0] = bcd(26)
+        r[1] = bcd(11)
+        r[2] = bcd(21)
+        r[3] = bcd(23)
+        r[4] = bcd(10)
+        r[5] = bcd(0)
         val pairs = listOf(0 to -2, 600 to -5, 2400 to -6, 5400 to -3, 7200 to -2)
         for (i in 0 until 250) {
             val at = 8 + i * 8
             if (i < pairs.size) {
-                b.putInt(at, pairs[i].first); b.putInt(at + 4, pairs[i].second)
+                b.putInt(at, pairs[i].first)
+                b.putInt(at + 4, pairs[i].second)
             } else {
-                b.putInt(at, -2); b.putInt(at + 4, 0x7FFFFFFE)
+                b.putInt(at, -2)
+                b.putInt(at + 4, 0x7FFFFFFE)
             }
         }
         return r
@@ -68,7 +88,13 @@ class H5600SleepDecoderTest {
         val start = LocalDateTime.of(2026, 11, 21, 23, 10)
         assertEquals(start, data.stagesStart)
         assertEquals(
-            listOf("awake" to start, "light" to start.plusSeconds(600), "deep" to start.plusSeconds(2400), "rem" to start.plusSeconds(5400), "awake" to start.plusSeconds(7200)),
+            listOf(
+                "awake" to start,
+                "light" to start.plusSeconds(600),
+                "deep" to start.plusSeconds(2400),
+                "rem" to start.plusSeconds(5400),
+                "awake" to start.plusSeconds(7200),
+            ),
             data.stages.map { it.stage to it.time },
         )
     }
@@ -85,10 +111,14 @@ class H5600SleepDecoderTest {
     @Test
     fun nightTimesAreUtcAndComeOutInTheGivenZone() {
         val r = fullNight()
-        r[0] = bcd(25); r[1] = bcd(1); r[2] = bcd(14)
+        r[0] = bcd(25)
+        r[1] = bcd(1)
+        r[2] = bcd(14)
         r[3] = 4
-        r[48] = 1; r[49] = 5
-        r[50] = 5; r[51] = 40
+        r[48] = 1
+        r[49] = 5
+        r[50] = 5
+        r[51] = 40
         val night = H5600SleepDecoder.decode(null, r, paris).night!!
         assertEquals(LocalDateTime.of(2025, 1, 14, 2, 5), night.fellAsleep)
         assertEquals(LocalDateTime.of(2025, 1, 14, 6, 40), night.wokeUp)
@@ -99,10 +129,14 @@ class H5600SleepDecoderTest {
     @Test
     fun summerTimeComesFromTheZoneNotTheZoneByte() {
         val r = fullNight()
-        r[0] = bcd(25); r[1] = bcd(7); r[2] = bcd(9)
+        r[0] = bcd(25)
+        r[1] = bcd(7)
+        r[2] = bcd(9)
         r[3] = 4
-        r[48] = 0; r[49] = 30
-        r[50] = 6; r[51] = 0
+        r[48] = 0
+        r[49] = 30
+        r[50] = 6
+        r[51] = 0
         val night = H5600SleepDecoder.decode(null, r, paris).night!!
         assertEquals(LocalDateTime.of(2025, 7, 9, 2, 30), night.fellAsleep)
         assertEquals(LocalDateTime.of(2025, 7, 9, 8, 0), night.wokeUp)
@@ -121,21 +155,37 @@ class H5600SleepDecoderTest {
         val data = H5600SleepDecoder.decode(stageRecord(), fullNight(), ZoneOffset.ofHours(-4))
         val start = LocalDateTime.of(2026, 11, 21, 19, 10)
         assertEquals(start, data.stagesStart)
-        assertEquals(listOf(start, start.plusSeconds(600), start.plusSeconds(2400), start.plusSeconds(5400), start.plusSeconds(7200)), data.stages.map { it.time })
+        assertEquals(
+            listOf(
+                start,
+                start.plusSeconds(600),
+                start.plusSeconds(2400),
+                start.plusSeconds(5400),
+                start.plusSeconds(7200),
+            ),
+            data.stages.map {
+                it.time
+            },
+        )
     }
 
     @Test
     fun withoutAZoneTheTimesStayUtc() {
-        assertEquals(H5600SleepDecoder.decode(stageRecord(), fullNight()), H5600SleepDecoder.decode(stageRecord(), fullNight(), ZoneOffset.UTC))
+        assertEquals(
+            H5600SleepDecoder.decode(stageRecord(), fullNight()),
+            H5600SleepDecoder.decode(stageRecord(), fullNight(), ZoneOffset.UTC),
+        )
     }
 
     @Test
     fun heartRateVariabilityFeFeIsNoData() {
         // FE FE is 65278 as a u16: below the old 0xFFFE limit, it came out as a value.
         val r = fullNight()
-        r[18] = 0xFE.toByte(); r[19] = 0xFE.toByte()
+        r[18] = 0xFE.toByte()
+        r[19] = 0xFE.toByte()
         assertNull(H5600SleepDecoder.decode(null, r).night!!.heartRateVariability)
-        r[18] = 0xFF.toByte(); r[19] = 0xFF.toByte()
+        r[18] = 0xFF.toByte()
+        r[19] = 0xFF.toByte()
         assertNull(H5600SleepDecoder.decode(null, r).night!!.heartRateVariability)
     }
 }

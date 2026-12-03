@@ -55,6 +55,7 @@ object H5600HealthDecoder {
 
     /** The reliability values a heart rate record can carry (byte 1); anything else, 254 among them, is none. */
     val HR_RELIABILITY_STEPS = setOf(0, 25, 50, 75, 100)
+
     /** The largest valid 5-minute slot value (steps, or kcal x 128); above it the watch marks "no data". */
     private const val MAX_SLOT_VALUE = 65_500
     private const val ENERGY_SCALE = 128
@@ -76,6 +77,7 @@ object H5600HealthDecoder {
     private const val TAG_NIGHT = 0x5A
     private const val TAG_CARDIO = 0x5B
     private const val TAG_CLOSED_DAYS = 0x63
+
     // Activity times in group 0x62 of the current-stats frame: each is hour, minute, second bytes, in the order
     // running, walking, cycling (as the watch classifies them), sitting, other, an unnamed value, total active time.
     private const val ACTIVITY_GROUP_OFFSET = 15
@@ -83,6 +85,7 @@ object H5600HealthDecoder {
 
     /** One closed-day record of section 0x63. */
     const val CLOSED_DAY_BYTES = 109
+
     // Group tags and offsets inside a closed-day record: date (BCD) and zone, then the groups 0x5D (u32 energy, kcal
     // x 128), 0x5C (u32 steps, u32 step goal, u16 goal percent), 0x60, 0x62 (activity times, one pad byte after),
     // 0x61, 0x5E (heart rate) and 0x64.
@@ -146,6 +149,7 @@ object H5600HealthDecoder {
         val energyRecords = frameRecords(stream, spans, TAG_ENERGY)
         val hourly = arrayOfNulls<Int>(HOURS)
         val intervals = mutableListOf<ActivityPeriod>()
+
         fun slotHour(index: Int): Int? {
             val slotTime = utcTime.minusMinutes(SLOT_MINUTES * index).atZoneSameInstant(zone).toLocalDateTime()
             // Only the slots of the read's own day go into its hours: yesterday's 23:00 slot is not today's hour 23.
@@ -203,9 +207,10 @@ object H5600HealthDecoder {
                         stairs = frameBody(stream, spans, TAG_STAIRS),
                     ).copy(cardioNow = H5600CurrentValues.cardio(currentStats, localTime.toLocalDate())),
                 heartRateSlots = heartRateSlots(stream, spans, utcTime, zone),
-                dailySummary = closed.lastOrNull()?.let { d ->
-                    d.steps?.let { DailySummary(it.toLong(), (d.energyKcal ?: 0).toLong(), null) }
-                },
+                dailySummary =
+                    closed.lastOrNull()?.let { d ->
+                        d.steps?.let { DailySummary(it.toLong(), (d.energyKcal ?: 0).toLong(), null) }
+                    },
                 closedDays = closed,
                 hourlyKcal = hourlyKcal.toList(),
                 stepGoal = stepGoal,
@@ -363,13 +368,21 @@ object H5600HealthDecoder {
      * The seven h:m:s values after the 0x62 tag at [groupAt]: running, walking, cycling, sitting, other, unnamed and
      * total. Null when the body is too short, the tag is not there or a value is a "no data" mark.
      */
-    private fun activityOf(body: ByteArray, groupAt: Int): ActivitySeconds? {
+    private fun activityOf(
+        body: ByteArray,
+        groupAt: Int,
+    ): ActivitySeconds? {
         val first = groupAt + 1
         if (body.size < first + ACTIVITY_VALUES * 3 || unsigned(body, groupAt) != ACTIVITY_TAG) return null
         val v = (0 until ACTIVITY_VALUES).map { hmsAt(body, first + it * 3) ?: return null }
         return ActivitySeconds(
-            runSeconds = v[0], walkSeconds = v[1], cycleSeconds = v[2], sittingSeconds = v[3],
-            otherSeconds = v[4], unnamedSeconds = v[5], activeSeconds = v[6],
+            runSeconds = v[0],
+            walkSeconds = v[1],
+            cycleSeconds = v[2],
+            sittingSeconds = v[3],
+            otherSeconds = v[4],
+            unnamedSeconds = v[5],
+            activeSeconds = v[6],
         )
     }
 
@@ -387,9 +400,15 @@ object H5600HealthDecoder {
     private fun closedDay(r: ByteArray): ClosedDay? {
         val date = Bcd.date(r, 0) ?: return null
         val b = ByteBuffer.wrap(r).order(ByteOrder.LITTLE_ENDIAN)
+
         fun u32(at: Int) = (b.getInt(at).toLong() and 0xFFFFFFFFL).takeIf { it < 0xFFFFFFFEL }
+
         fun u16(at: Int) = (b.getShort(at).toInt() and 0xFFFF).takeIf { it < 0xFFFE }
-        fun tag(at: Int, tag: Int) = unsigned(r, at) == tag
+
+        fun tag(
+            at: Int,
+            tag: Int,
+        ) = unsigned(r, at) == tag
         val energy = if (tag(CLOSED_ENERGY_AT, CLOSED_ENERGY_TAG)) u32(CLOSED_ENERGY_AT + 1)?.let { (it / ENERGY_SCALE).toInt() } else null
         val steps = tag(CLOSED_STEPS_AT, CLOSED_STEPS_TAG)
         val hr = CLOSED_HEART_RATE_AT
@@ -401,14 +420,20 @@ object H5600HealthDecoder {
             stepGoal = if (steps) u32(CLOSED_STEPS_AT + 5)?.toInt() else null,
             goalPercent = if (steps) u16(CLOSED_STEPS_AT + 9) else null,
             activity = activityOf(r, CLOSED_ACTIVITY_AT),
-            heartRate = if (tag(hr, CLOSED_HEART_RATE_TAG)) {
-                HeartRateSummary(maxBpm = validBpm(r, hr + 1), minBpm = validBpm(r, hr + 3), restingBpm = validBpm(r, hr + 5))
-            } else null,
+            heartRate =
+                if (tag(hr, CLOSED_HEART_RATE_TAG)) {
+                    HeartRateSummary(maxBpm = validBpm(r, hr + 1), minBpm = validBpm(r, hr + 3), restingBpm = validBpm(r, hr + 5))
+                } else {
+                    null
+                },
         )
     }
 
     /** Hour, minute and second bytes as seconds; null for a "no data" mark (a minute or second of 60 or more). */
-    private fun hmsAt(body: ByteArray, offset: Int): Int? {
+    private fun hmsAt(
+        body: ByteArray,
+        offset: Int,
+    ): Int? {
         val h = body[offset].toInt() and 0xFF
         val m = body[offset + 1].toInt() and 0xFF
         val s = body[offset + 2].toInt() and 0xFF
