@@ -17,12 +17,13 @@ import java.time.ZoneOffset
  *
  * Time zone: the watch keeps these times in UTC, like the LifeLog header and the 0x72 records (a BCD time followed
  * by the record's zone bytes). Every time is turned into the wall clock of the zone given to [decode].
- * Proven on a real night: the 0x5A hours and minutes (offsets 48 to 51) are UTC; read as local they put falling asleep
- * an hour before the heart rate fell and while the phone was still in use. The zone byte (offset 3, quarter hours)
- * held +1 h, the phone's offset; whether it holds daylight saving time is not known, so the zone given is used.
- * UNCONFIRMED: the frame of the 0x53 start time. It is read as UTC like the other BCD times; on that night it lay
- * whole hours before its 0x5A window (same minute, same length), which no zone explains. Stage times are seconds from
- * that start, and a night belongs to the date of its record.
+ * The 0x5A start and end (hours and minutes at offsets 48 to 51) are UTC on the record's date; an end before the start
+ * is on the next day. The night's date is the local date of its end. The zone byte (offset 3, quarter hours) held the
+ * phone's offset; whether it holds daylight saving time is not known, so the zone given is used.
+ *
+ * Stage timeline: 0x53 record i belongs to 0x5A record i, and its seconds count from that record's start (verified
+ * against field logs). The BCD time at the head of a 0x53 record is only a validity mark: it can lie hours away from
+ * the night, so no time is taken from it. A timeline without a night start to anchor it is left out.
  */
 object H5600SleepDecoder {
     const val STAGE_RECORD_BYTES = 2016
@@ -43,8 +44,11 @@ object H5600SleepDecoder {
         nightBody: ByteArray?,
         zone: ZoneId = ZoneOffset.UTC,
     ): SleepData {
-        val nights = records(nightBody, NIGHT_RECORD_BYTES).mapNotNull { night(it, zone) }.sortedBy { it.date }
-        val timelines = records(stageBody, STAGE_RECORD_BYTES).mapNotNull { timeline(it, zone) }
+        val read = records(nightBody, NIGHT_RECORD_BYTES).map { night(it, zone) }
+        val nights = read.mapNotNull { it?.first }.sortedBy { it.date }
+        val timelines = records(stageBody, STAGE_RECORD_BYTES).mapIndexedNotNull { i, r ->
+            read.getOrNull(i)?.second?.let { start -> timeline(r, start, zone) }
+        }
         val newest = timelines.maxByOrNull { it.first }
         return SleepData(
             night = nights.lastOrNull { !it.isEmpty },
@@ -65,11 +69,13 @@ object H5600SleepDecoder {
         zone: ZoneId,
     ): LocalDateTime = utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toLocalDateTime()
 
+    /** The stages of one 0x53 record, timed from [start] (UTC, its night's 0x5A start). */
     private fun timeline(
         record: ByteArray,
+        start: LocalDateTime,
         zone: ZoneId,
     ): Pair<LocalDateTime, List<SleepStage>>? {
-        val start = Bcd.dateTime(record, 0, withSeconds = true) ?: return null
+        Bcd.dateTime(record, 0, withSeconds = true) ?: return null
         val buffer = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
         val stages = mutableListOf<SleepStage>()
         for (pair in 0 until STAGE_PAIRS) {
@@ -90,11 +96,12 @@ object H5600SleepDecoder {
         return if (stages.isEmpty()) null else local(start, zone) to stages.sortedBy { it.time }
     }
 
+    /** One 0x5A record and its start in UTC (null when it has none). */
     private fun night(
         record: ByteArray,
         zone: ZoneId,
-    ): SleepNight? {
-        val date = Bcd.date(record, 0) ?: return null
+    ): Pair<SleepNight, LocalDateTime?>? {
+        val recordDate = Bcd.date(record, 0) ?: return null
         val buffer = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
 
         fun u8(at: Int) = Bcd.validU8(record[at])
@@ -112,17 +119,19 @@ object H5600SleepDecoder {
         fun clock(at: Int): LocalDateTime? {
             val hour = u8(at) ?: return null
             val minute = u8(at + 1) ?: return null
-            return if (hour < 24 && minute < 60) date.atTime(hour, minute) else null
+            return if (hour < 24 && minute < 60) recordDate.atTime(hour, minute) else null
         }
         val fellAsleep = clock(48)
         var wokeUp = clock(50)
         if (fellAsleep != null && wokeUp != null && wokeUp.isBefore(fellAsleep)) wokeUp = wokeUp.plusDays(1)
         // Both are UTC: the day is settled first, then they are turned into the zone's wall clock.
+        val date = wokeUp?.let { local(it, zone).toLocalDate() } ?: recordDate
         return SleepNight(
             date = date,
             zoneQuarterHours = record[3].toInt().takeIf { it != -1 && it != -2 },
             sleepScore = u8(30)?.takeIf { it in 1..100 },
-            rechargeStatus = u8(5)?.takeIf { it in 1..5 },
+            // 1 (very poor) to 6 (very good).
+            rechargeStatus = u8(5)?.takeIf { it in 1..6 },
             rechargeLevel = u8(6),
             fellAsleep = fellAsleep?.let { local(it, zone) },
             wokeUp = wokeUp?.let { local(it, zone) },
@@ -136,7 +145,7 @@ object H5600SleepDecoder {
             heartRateVariability = u16(18),
             breathingRate = float(22),
             breathingBaseline = float(26),
-        )
+        ) to fellAsleep
     }
 
     private const val MAX_BREATHING = 80f
