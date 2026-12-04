@@ -202,21 +202,43 @@ object ActivityItemCodec {
     ): Set<Int> = innerBytes.map { it + item.offset - 1 }.toSet()
 }
 
-/** Run measurement (0x40) of one activity. Index 0 bit 1 auto pause, bit 2 auto run detection, bit 3 use the phone's location; 1-2 auto lap distance (unit not confirmed); 4 auto lap screen. */
+/**
+ * Run measurement (0x40) of one activity. Index 0 bit 0 auto lap, bit 1 auto pause, bit 2 training alerts (the on/off of
+ * all alerts of the activity, the watch's TRAINING ALERT item), bit 3 use the phone's location; 1-2 auto lap distance in
+ * 0.1 km (u16, [LAP_RANGE]); 4 auto lap screen.
+ */
 object RunMeasurementCodec {
     const val CODE = 0x40
     private const val MIN_INDEX = 4
+    private const val LAP = 1
     private const val PAUSE = 2
-    private const val DETECT = 4
+    private const val ALERTS = 4
     private const val LOCATION = 8
 
-    data class Setting(val autoPause: Boolean, val autoRunDetection: Boolean, val phoneLocation: Boolean, val lapDistanceRaw: Int, val lapScreen: Int)
+    /** Auto lap distance in 0.1 km: 0.1 to 10.0 km. */
+    val LAP_RANGE: IntRange = 1..100
+
+    data class Setting(
+        val autoPause: Boolean,
+        val trainingAlerts: Boolean,
+        val phoneLocation: Boolean,
+        val lapDistanceRaw: Int,
+        val lapScreen: Int,
+        val autoLap: Boolean = false,
+    )
 
     fun parse(frame: ByteArray): Setting? {
         if (!Frame.hasIndex(frame, CODE, MIN_INDEX)) return null
         val flags = Frame.u8(frame, 0) ?: return null
         val distance = (Frame.u8(frame, 1) ?: return null) or ((Frame.u8(frame, 2) ?: return null) shl 8)
-        return Setting(flags and PAUSE != 0, flags and DETECT != 0, flags and LOCATION != 0, distance, Frame.u8(frame, 4) ?: return null)
+        return Setting(
+            flags and PAUSE != 0,
+            flags and ALERTS != 0,
+            flags and LOCATION != 0,
+            distance,
+            Frame.u8(frame, 4) ?: return null,
+            flags and LAP != 0,
+        )
     }
 
     fun withAutoPause(
@@ -224,15 +246,29 @@ object RunMeasurementCodec {
         on: Boolean,
     ): ByteArray? = withFlag(frame, PAUSE, on)
 
-    fun withAutoRunDetection(
+    fun withTrainingAlerts(
         frame: ByteArray,
         on: Boolean,
-    ): ByteArray? = withFlag(frame, DETECT, on)
+    ): ByteArray? = withFlag(frame, ALERTS, on)
+
+    fun withAutoLap(
+        frame: ByteArray,
+        on: Boolean,
+    ): ByteArray? = withFlag(frame, LAP, on)
 
     fun withPhoneLocation(
         frame: ByteArray,
         on: Boolean,
     ): ByteArray? = withFlag(frame, LOCATION, on)
+
+    /** The auto lap distance in 0.1 km ([LAP_RANGE]). */
+    fun withLapDistance(
+        frame: ByteArray,
+        tenthsKm: Int,
+    ): ByteArray? {
+        if (parse(frame) == null || tenthsKm !in LAP_RANGE) return null
+        return Frame.withBytes(frame, mapOf(1 to (tenthsKm and 0xFF), 2 to (tenthsKm shr 8)))
+    }
 
     private fun withFlag(
         frame: ByteArray,
@@ -245,9 +281,14 @@ object RunMeasurementCodec {
     }
 
     val FLAG_BYTES: Set<Int> = setOf(1)
+    val LAP_BYTES: Set<Int> = setOf(2, 3)
 }
 
-/** Heart-rate switches of one activity (0x41): index 0 bit 2 in-zone notice, bit 3 use target, bit 4 zone alert. The mode is [HeartRateSettingCodec]. */
+/**
+ * Heart-rate switches of one activity (0x41): index 0 bit 2 in-zone notice, bit 3 use target, bit 4 zone alert; index 1
+ * the target zone. Per activity the watch keeps only the alert bit and the zone; the mode is watch-wide (bare 0x41,
+ * [HeartRateSettingCodec]).
+ */
 object HeartRateFlagsCodec {
     private const val NOTICE = 4
     private const val TARGET = 8
@@ -276,6 +317,17 @@ object HeartRateFlagsCodec {
         on: Boolean,
     ): ByteArray? = withFlag(frame, ALERT, on)
 
+    /** The target zone of the activity (index 1), 1 to 5. */
+    fun withZone(
+        frame: ByteArray,
+        zone: Int,
+    ): ByteArray? {
+        if (parse(frame) == null || zone !in 1..5) return null
+        return Frame.withBytes(frame, mapOf(1 to zone))
+    }
+
+    val ZONE_BYTES: Set<Int> = setOf(2)
+
     private fun withFlag(
         frame: ByteArray,
         mask: Int,
@@ -291,13 +343,18 @@ object HeartRateFlagsCodec {
 
 /**
  * Training alerts of one activity (0x55): 1-2, 3-4 time 1 and 2 interval (u16), 5 distance repeat, 6-7 and 8-9 distance
- * 1 and 2 (u16), 10 calories repeat, 11 calories interval, 12 altitude repeat, 13 altitude interval. Repeat: 0 off,
- * 1 once, 2 repeat. Units of the intervals and the meaning of index 0 are not confirmed: only the repeat values are written.
+ * 1 and 2 (u16), 10 calories repeat, 11 calories interval, 12 altitude repeat, 13 altitude interval. Repeat is a count:
+ * 0 off, 1 to [MAX_TIMES] times, [NO_LIMIT]. Units of the intervals and the meaning of index 0 are not confirmed: only
+ * the repeat values are written.
  */
 object TrainingAlertCodec {
     const val CODE = 0x55
     private const val MIN_INDEX = 13
-    val REPEATS: List<String> = listOf("Off", "Once", "Repeat")
+    const val MAX_TIMES = 10
+    const val NO_LIMIT = 255
+
+    /** A repeat value the watch takes: 0 off, 1 to [MAX_TIMES] times, [NO_LIMIT]. */
+    fun validRepeat(value: Int): Boolean = value in 0..MAX_TIMES || value == NO_LIMIT
 
     data class Setting(
         val time1: Int,
@@ -314,7 +371,7 @@ object TrainingAlertCodec {
     fun parse(frame: ByteArray): Setting? {
         if (!Frame.hasIndex(frame, CODE, MIN_INDEX)) return null
         val u = (0..MIN_INDEX).map { Frame.u8(frame, it) ?: return null }
-        if (listOf(u[5], u[10], u[12]).any { it !in REPEATS.indices }) return null
+        if (listOf(u[5], u[10], u[12]).any { !validRepeat(it) }) return null
         return Setting(
             u[1] or (u[2] shl 8), u[3] or (u[4] shl 8), u[5], u[6] or (u[7] shl 8), u[8] or (u[9] shl 8),
             u[10], u[11], u[12], u[13],
@@ -341,7 +398,7 @@ object TrainingAlertCodec {
         index: Int,
         value: Int,
     ): ByteArray? {
-        if (parse(frame) == null || value !in REPEATS.indices) return null
+        if (parse(frame) == null || !validRepeat(value)) return null
         return Frame.withBytes(frame, mapOf(index to value))
     }
 
