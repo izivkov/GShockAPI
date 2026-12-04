@@ -145,10 +145,15 @@ object ActivityFaceCodec {
 }
 
 /**
- * The per-activity wrapper (0x54). Read request: 54 00 activity class part. Answer: 54, activity, class, then the value
- * of that class (some answers may echo the leading 00 before the activity; both shapes are accepted and the shape
- * is kept when writing back). The wrapped value is handled with its own codec through [inner], a frame that starts with
- * the class byte, as if the class had been read on its own.
+ * The per-activity wrapper (0x54). Read request: 54 00 activity class part. Answer and write: 54, activity, class, then
+ * the value of that class (some answers may echo the leading 00 before the activity; both shapes are accepted and the
+ * shape is kept when writing back). The wrapped value is handled with its own codec through [inner], a frame that starts
+ * with the class byte, as if the class had been read on its own.
+ *
+ * Checked on a GBX-H5600 by writing each value and reading it back: one class per write; the watch confirms every
+ * write, also one it drops, so only a read-back shows what it kept ([update] reads back). Classes: [RUN]
+ * ([RunMeasurementCodec]), [HEART_RATE] ([HeartRateFlagsCodec]), [TRAINING_ALERT] ([TrainingAlertCodec]). Which
+ * activities are on the watch is the activity list (0x53, [ActivityListCodec]).
  */
 object ActivityItemCodec {
     const val CODE = 0x54
@@ -156,6 +161,13 @@ object ActivityItemCodec {
     const val HEART_RATE = 0x41
     const val TRAINING_ALERT = 0x55
     const val FORM_ALERT = 0x56
+
+    /** Activity codes of the DW-H5600 ([ActivityModels.H5600] offers all but [BIKING]); the others are in [ActivityNames]. */
+    const val RUNNING = 0x01
+    const val WALKING = 0x02
+    const val BIKING = 0x03
+    const val GYM_WORKOUT = 0x06
+    const val INTERVAL_TIMER = 0x0E
 
     /** Where the wrapped value starts in the answer frame. */
     data class Item(val activity: Int, val cls: Int, val offset: Int)
@@ -200,12 +212,65 @@ object ActivityItemCodec {
         item: Item,
         innerBytes: Set<Int>,
     ): Set<Int> = innerBytes.map { it + item.offset - 1 }.toSet()
+
+    /** The write frame `54 <activity> <inner>` for an inner frame that starts with the class byte. */
+    fun frame(
+        activity: Int,
+        inner: ByteArray,
+    ): ByteArray = byteArrayOf(CODE.toByte(), activity.toByte()) + inner
+
+    /** Reads [cls] of [activity]: the inner frame (class byte first), or null when the watch did not answer or refused. */
+    suspend fun read(
+        activity: Int,
+        cls: Int,
+    ): ByteArray? = readFrame(activity, cls)?.let { f -> parse(f, activity, cls)?.let { inner(f, it) } }
+
+    /**
+     * Read, change, write, read back one class of one activity. [change] gets the inner frame and returns the new one (or
+     * null to refuse); [innerTouched] are the inner frame bytes it may change (for example [RunMeasurementCodec.FLAG_BYTES]).
+     */
+    suspend fun update(
+        activity: Int,
+        cls: Int,
+        innerTouched: Set<Int>,
+        change: (ByteArray) -> ByteArray?,
+    ): SettingWriteResult =
+        RawSettingIO.withLock(CODE) {
+            update(RawSettingIO.safeWriter(), { readFrame(activity, cls) }, activity, cls, innerTouched, change)
+        }
+
+    /** [update] with its own writer and reader. The first read gives the shape (offset) the touched bytes are mapped with. */
+    internal suspend fun update(
+        writer: SafeSettingWrite,
+        readFrame: suspend () -> ByteArray?,
+        activity: Int,
+        cls: Int,
+        innerTouched: Set<Int>,
+        change: (ByteArray) -> ByteArray?,
+    ): SettingWriteResult {
+        var first = readFrame()
+        val item =
+            first?.let { parse(it, activity, cls) }
+                ?: return SettingWriteResult.Failed("The watch did not answer. Nothing was changed.")
+        val read: suspend () -> ByteArray? = { first?.also { first = null } ?: readFrame() }
+        return writer.updateWith(CODE, read, touched(item, innerTouched)) { frame ->
+            parse(frame, activity, cls)?.takeIf { it == item }?.let { withInner(frame, it, change(inner(frame, it))) }
+        }
+    }
+
+    private suspend fun readFrame(
+        activity: Int,
+        cls: Int,
+    ): ByteArray? = RawSettingIO.read(request(activity, cls)) { parse(it, activity, cls) != null }.frame
 }
 
 /**
  * Run measurement (0x40) of one activity. Index 0 bit 0 auto lap, bit 1 auto pause, bit 2 training alerts (the on/off of
  * all alerts of the activity, the watch's TRAINING ALERT item), bit 3 use the phone's location; 1-2 auto lap distance in
- * 0.1 km (u16, [LAP_RANGE]); 4 auto lap screen.
+ * 0.1 km (u16, [LAP_RANGE]); 4 auto lap screen (0 or 1).
+ *
+ * Running and Walking keep auto lap and auto pause; Gym workout and Interval timer refuse them. The phone location bit
+ * is watch-wide: it is kept only on the bare 0x40 frame, which this codec also reads.
  */
 object RunMeasurementCodec {
     const val CODE = 0x40
@@ -270,6 +335,15 @@ object RunMeasurementCodec {
         return Frame.withBytes(frame, mapOf(1 to (tenthsKm and 0xFF), 2 to (tenthsKm shr 8)))
     }
 
+    /** The auto lap screen (index 4), 0 or 1. */
+    fun withLapScreen(
+        frame: ByteArray,
+        screen: Int,
+    ): ByteArray? {
+        if (parse(frame) == null || screen !in 0..1) return null
+        return Frame.withBytes(frame, mapOf(4 to screen))
+    }
+
     private fun withFlag(
         frame: ByteArray,
         mask: Int,
@@ -282,17 +356,22 @@ object RunMeasurementCodec {
 
     val FLAG_BYTES: Set<Int> = setOf(1)
     val LAP_BYTES: Set<Int> = setOf(2, 3)
+    val LAP_SCREEN_BYTES: Set<Int> = setOf(5)
 }
 
 /**
  * Heart-rate switches of one activity (0x41): index 0 bit 2 in-zone notice, bit 3 use target, bit 4 zone alert; index 1
- * the target zone. Per activity the watch keeps only the alert bit and the zone; the mode is watch-wide (bare 0x41,
- * [HeartRateSettingCodec]).
+ * the target zone ([ZONES]; 0 and 6 refused). Per activity the watch keeps only the alert bit (on all activities) and the
+ * zone, and refuses bits 2 and 3 and the mode bits; the mode is watch-wide (bare 0x41, [HeartRateSettingCodec]: index 0
+ * bits 0-1, 0 off, 1 workouts and night, 2 always).
  */
 object HeartRateFlagsCodec {
     private const val NOTICE = 4
     private const val TARGET = 8
     private const val ALERT = 16
+
+    /** Target zones the watch keeps. */
+    val ZONES: IntRange = 1..5
 
     data class Flags(val inZoneNotice: Boolean, val useTarget: Boolean, val zoneAlert: Boolean)
 
@@ -317,12 +396,12 @@ object HeartRateFlagsCodec {
         on: Boolean,
     ): ByteArray? = withFlag(frame, ALERT, on)
 
-    /** The target zone of the activity (index 1), 1 to 5. */
+    /** The target zone of the activity (index 1), [ZONES]. */
     fun withZone(
         frame: ByteArray,
         zone: Int,
     ): ByteArray? {
-        if (parse(frame) == null || zone !in 1..5) return null
+        if (parse(frame) == null || zone !in ZONES) return null
         return Frame.withBytes(frame, mapOf(1 to zone))
     }
 
@@ -342,10 +421,14 @@ object HeartRateFlagsCodec {
 }
 
 /**
- * Training alerts of one activity (0x55): 1-2, 3-4 time 1 and 2 interval (u16), 5 distance repeat, 6-7 and 8-9 distance
- * 1 and 2 (u16), 10 calories repeat, 11 calories interval, 12 altitude repeat, 13 altitude interval. Repeat is a count:
- * 0 off, 1 to [MAX_TIMES] times, [NO_LIMIT]. Units of the intervals and the meaning of index 0 are not confirmed: only
- * the repeat values are written.
+ * Training alerts of one activity (0x55): 0 time repeat, 1-2, 3-4 time 1 and 2 interval (u16), 5 distance repeat, 6-7 and
+ * 8-9 distance 1 and 2 (u16), 10 calories repeat, 11 calories interval, 12 altitude repeat, 13 altitude interval. Repeat
+ * is a count: 0 off, 1 to [MAX_TIMES] times, [NO_LIMIT]. Units of the intervals are not confirmed: only the repeat values
+ * are written.
+ *
+ * The distance alert is kept on Running and Walking only. The altitude alert is stored on Running and Walking, but the
+ * DW-H5600 has no altimeter and its menu lists only calories, time and distance. The on/off of all alerts of an activity
+ * is [RunMeasurementCodec.withTrainingAlerts].
  */
 object TrainingAlertCodec {
     const val CODE = 0x55
@@ -366,6 +449,7 @@ object TrainingAlertCodec {
         val caloriesInterval: Int,
         val altitudeRepeat: Int,
         val altitudeInterval: Int,
+        val timeRepeat: Int = 0,
     )
 
     fun parse(frame: ByteArray): Setting? {
@@ -374,9 +458,14 @@ object TrainingAlertCodec {
         if (listOf(u[5], u[10], u[12]).any { !validRepeat(it) }) return null
         return Setting(
             u[1] or (u[2] shl 8), u[3] or (u[4] shl 8), u[5], u[6] or (u[7] shl 8), u[8] or (u[9] shl 8),
-            u[10], u[11], u[12], u[13],
+            u[10], u[11], u[12], u[13], u[0],
         )
     }
+
+    fun withTimeRepeat(
+        frame: ByteArray,
+        value: Int,
+    ): ByteArray? = withRepeat(frame, 0, value)
 
     fun withDistanceRepeat(
         frame: ByteArray,
@@ -402,6 +491,7 @@ object TrainingAlertCodec {
         return Frame.withBytes(frame, mapOf(index to value))
     }
 
+    val TIME_BYTES: Set<Int> = setOf(1)
     val DISTANCE_BYTES: Set<Int> = setOf(6)
     val CALORIES_BYTES: Set<Int> = setOf(11)
     val ALTITUDE_BYTES: Set<Int> = setOf(13)
