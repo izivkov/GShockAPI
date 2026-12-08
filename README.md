@@ -64,7 +64,7 @@ The [Casio GShock Smart Sync](https://github.com/izivkov/CasioGShockSmartSync) a
 
 The [WristVault](https://github.com/remigius-labs/WristVault) project turns your Casio G-Shock into encrypted micro-storage for passwords & keys up to 39 characters.
 
-[GShockSleepBridge](https://github.com/GShockSleepBridge/GShockSleepBridge) (Russian) - Native SwiftUI iOS 16+ app that syncs Casio GM-H5600 (3577) sleep stages to Apple Health, using the DW-H5600.
+[GShockSleepBridge](https://github.com/GShockSleepBridge/GShockSleepBridge) (Russian) - Native SwiftUI iOS 16+ app that syncs Casio GM-H5600 (3577) sleep stages to Apple Health, for the DW-H5600.
 
 If you like us to list your project which uses this library, [contact us](mailto:izivkov@gmail.com) and we will include a link.
 
