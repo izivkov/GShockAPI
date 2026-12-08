@@ -365,7 +365,7 @@ object H5600HealthDecoder {
     }
 
     /**
-     * The seven h:m:s values after the 0x62 tag at [groupAt]: running, walking, cycling, sitting, other, unnamed and
+     * The seven h:m:s values after the 0x62 tag at [groupAt]: running, walking, cycling, sitting, other, still and
      * total. Null when the body is too short, the tag is not there or a value is a "no data" mark.
      */
     private fun activityOf(
@@ -381,7 +381,7 @@ object H5600HealthDecoder {
             cycleSeconds = v[2],
             sittingSeconds = v[3],
             otherSeconds = v[4],
-            unnamedSeconds = v[5],
+            stillSeconds = v[5],
             activeSeconds = v[6],
         )
     }

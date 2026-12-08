@@ -107,7 +107,8 @@ data class HeartRateSamples(
 /**
  * Activity time for the day, as the watch classifies it, in seconds.
  * Running, walking, cycling, sitting and other add up to [activeSeconds] (verified against field logs).
- * [unnamedSeconds] is a seventh value of the same group whose meaning is not known; it is no activity category.
+ * [sittingSeconds] corresponds to "Time Spent Sitting" in Casio data schemas, but evaluates to 0 on current watches.
+ * [stillSeconds] is accumulated time spent still / stationary with little to no movement (correlates with 0x10 status records).
  */
 @Keep
 data class ActivitySeconds(
@@ -116,14 +117,14 @@ data class ActivitySeconds(
     val cycleSeconds: Int,
     val sittingSeconds: Int,
     val otherSeconds: Int,
-    val unnamedSeconds: Int,
+    val stillSeconds: Int,
     val activeSeconds: Int,
 ) {
     @Deprecated("Renamed", ReplaceWith("sittingSeconds"))
     val zeroSeconds: Int get() = sittingSeconds
 
-    @Deprecated("Renamed: its meaning is not known", ReplaceWith("unnamedSeconds"))
-    val stillSeconds: Int get() = unnamedSeconds
+    @Deprecated("Renamed", ReplaceWith("stillSeconds"))
+    val unnamedSeconds: Int get() = stillSeconds
 
     /** True when the parts add up to the total, as they do on every verified read. */
     val partsMatchTotal: Boolean

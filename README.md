@@ -36,7 +36,7 @@ The library works with many Bluetooth-enabled G-Shock, Edifice, Oceanus, and Pro
 
 ## Documentation
 
-The API documentation can be found [here](https://izivkov.github.io/GShockAPI/api/org.avmedia.gshockapi/index.html)
+The API documentation can be found [here](https://izivkov.github.io/GShockAPI/index.html) (or directly for the API package [here](https://izivkov.github.io/GShockAPI/api/org.avmedia.gshockapi/index.html)).
 
 To add support for a new watch, see [Adding support for a new watch](docs/ADDING_A_WATCH.md).
 
