@@ -1832,6 +1832,7 @@ $dokka.location:org.avmedia.gshockapi/WatchInfo/hasTimer/#/PointingToDeclaration
 $dokka.location:org.avmedia.gshockapi/WatchInfo/hasWatchSettings/#/PointingToDeclaration/api/org.avmedia.gshockapi/-watch-info/has-watch-settings.html
 $dokka.location:org.avmedia.gshockapi/WatchInfo/hasWorldCities/#/PointingToDeclaration/api/org.avmedia.gshockapi/-watch-info/has-world-cities.html
 $dokka.location:org.avmedia.gshockapi/WatchInfo/isAlwaysConnected/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi/-watch-info/is-always-connected.html
+$dokka.location:org.avmedia.gshockapi/WatchInfo/isH5600/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi/-watch-info/is-h5600.html
 $dokka.location:org.avmedia.gshockapi/WatchInfo/isH5600Family/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi/-watch-info/is-h5600-family.html
 $dokka.location:org.avmedia.gshockapi/WatchInfo/longLightDuration/#/PointingToDeclaration/api/org.avmedia.gshockapi/-watch-info/long-light-duration.html
 $dokka.location:org.avmedia.gshockapi/WatchInfo/model/#/PointingToDeclaration/api/org.avmedia.gshockapi/-watch-info/model.html
