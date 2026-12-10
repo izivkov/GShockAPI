@@ -71,8 +71,8 @@ class H5600HealthDecoderTest {
         assertEquals(60, data.hourlyByHour[18])
         assertEquals(3, data.hourlyIntervals.size)
         assertEquals(1263, data.h5600?.energyKcal)
-        // Energy slots are kcal x 128, each cut to whole kcal: 100, 200 and 300 are 0, 1 and 2.
-        assertEquals(3, data.h5600?.hourlyKcal?.get(18))
+        // Energy slots are kcal x 128, summed per hour before rounding: 100 + 200 + 300 is 4.69 kcal, shown as 5.
+        assertEquals(5, data.h5600?.hourlyKcal?.get(18))
     }
 
     /** Hour 23 had 179 steps before 18:00: yesterday's late slots must not count as today's. */

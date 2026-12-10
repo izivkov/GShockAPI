@@ -56,6 +56,23 @@ object H5600HealthDecoder {
     /** The reliability values a heart rate record can carry (byte 1); anything else, 254 among them, is none. */
     val HR_RELIABILITY_STEPS = setOf(0, 25, 50, 75, 100)
 
+    /**
+     * Whole kcal per hour from the hours' summed slot values (kcal x 128; null: no slot). The fractions are kept across
+     * hours: each hour is the rounded running total at its end minus the one at its start, so the hours add up to the
+     * slots' total rounded once. Cutting every slot to whole kcal read about 5 % low against the watch's daily total.
+     */
+    internal fun kcalOfHours(raw: Array<Long?>): Array<Int?> {
+        var sum = 0L
+        var shown = 0L
+        return Array(raw.size) { h ->
+            raw[h]?.let { r ->
+                sum += r
+                val end = (sum + ENERGY_SCALE / 2) / ENERGY_SCALE
+                (end - shown).toInt().also { shown = end }
+            }
+        }
+    }
+
     /** The largest valid 5-minute slot value (steps, or kcal x 128); above it the watch marks "no data". */
     private const val MAX_SLOT_VALUE = 65_500
     private const val ENERGY_SCALE = 128
@@ -161,11 +178,12 @@ object H5600HealthDecoder {
             slotHour(index)?.let { hourly[it] = (hourly[it] ?: 0) + slotSteps }
             intervals += ActivityPeriod(index = index, steps = slotSteps, intensity = IntArray(0))
         }
-        val hourlyKcal = arrayOfNulls<Int>(HOURS)
+        val hourlyRaw = arrayOfNulls<Long>(HOURS)
         energyRecords.forEachIndexed { index, (raw, _) ->
             if (raw > MAX_SLOT_VALUE) return@forEachIndexed
-            slotHour(index)?.let { hourlyKcal[it] = (hourlyKcal[it] ?: 0) + raw / ENERGY_SCALE }
+            slotHour(index)?.let { hourlyRaw[it] = (hourlyRaw[it] ?: 0L) + raw }
         }
+        val hourlyKcal = kcalOfHours(hourlyRaw)
         if (stepRecords.size < MIN_SLOTS_FOR_FULL_DAY) warnings += "only recent slots were transferred; hourly values are partial"
 
         val currentStats = frameBody(stream, spans, TAG_CURRENT_STATS)
