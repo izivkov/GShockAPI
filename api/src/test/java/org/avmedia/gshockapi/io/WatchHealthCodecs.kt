@@ -318,7 +318,7 @@ object StepGoalCodec {
 }
 
 /**
- * Profile (0x45), value indices 1 to 8 bit-inverted on the wire (see [flip]): index 0 flags (bit 0 sex field, bit 2 imperial length, bit 3 weight not kg, bit 4 energy not kcal),
+ * Profile (0x45), value indices 1 to 8 bit-inverted on the wire (see [flip]): index 0 flags (bit 0 sex field, bit 1 wrist, bit 2 imperial length, bit 3 weight not kg, bit 4 energy not kcal),
  * index 1, 2 height and 3, 4 weight (BCD, lowest pair first), 5, 6 birth year (BCD, full year), 7 month, 8 day.
  * The pair order is still checked against a plausible height (low pair first is tried first). When nothing is
  * plausible the profile is "not recognised" and never written. Height, weight and the birth date are writable;
@@ -353,6 +353,7 @@ object ProfileCodec {
         val imperialLength: Boolean = false,
         val weightNotKg: Boolean = false,
         val energyNotKcal: Boolean = false,
+        val rightWrist: Boolean = false,
     ) {
         val heightCm: Int get() = if (imperialLength) Math.round(height * 2.54).toInt() else height
         val weightKg: Int get() = if (weightNotKg) Math.round(weight / 2.2046226).toInt() else weight
@@ -377,7 +378,19 @@ object ProfileCodec {
             val month = Frame.u8(frame, 7)?.let { digits(it) }?.takeIf { it in 1..12 }
             val day = Frame.u8(frame, 8)?.let { digits(it) }?.takeIf { it in 1..31 }
             val flags = Frame.u8(frame, 0) ?: 0
-            return Profile(height, weight, year, month, day, lowFirst, flags and 1 != 0, flags and 4 != 0, flags and 8 != 0, flags and 16 != 0)
+            return Profile(
+                height,
+                weight,
+                year,
+                month,
+                day,
+                lowFirst,
+                flags and 1 != 0,
+                flags and 4 != 0,
+                flags and 8 != 0,
+                flags and 16 != 0,
+                flags and RIGHT_WRIST_BIT != 0,
+            )
         }
         return null
     }
@@ -394,6 +407,40 @@ object ProfileCodec {
 
     /** Frame bytes that [withFemale] may change. */
     val SEX_BYTES: Set<Int> = setOf(1)
+
+    private const val RIGHT_WRIST_BIT = 0x02
+    private const val ENERGY_KJ_BIT = 0x10
+
+    /**
+     * Index 0 bit 1: the wrist the watch is worn on, 0 left, 1 right. Only that bit changes; the flag byte is not inverted.
+     * Checked on a GBX-H5600: both values are kept (read back).
+     */
+    fun withRightWrist(
+        frame: ByteArray,
+        right: Boolean,
+    ): ByteArray? = withFlag(frame, RIGHT_WRIST_BIT, right)
+
+    /**
+     * Index 0 bit 4: the energy unit the watch shows, 0 kcal, 1 kJ. Only the unit shown changes, not a stored number.
+     * Checked on a GBX-H5600: both values are kept (read back).
+     */
+    fun withEnergyInKj(
+        frame: ByteArray,
+        kj: Boolean,
+    ): ByteArray? = withFlag(frame, ENERGY_KJ_BIT, kj)
+
+    private fun withFlag(
+        frame: ByteArray,
+        mask: Int,
+        on: Boolean,
+    ): ByteArray? {
+        if (parse(frame) == null) return null
+        val flags = Frame.u8(frame, 0) ?: return null
+        return Frame.withBytes(frame, mapOf(0 to Frame.bits(flags, mask, on)))
+    }
+
+    /** Frame bytes that [withRightWrist] and [withEnergyInKj] may change. */
+    val FLAG_BYTES: Set<Int> = setOf(1)
 
     /** Height and weight as the numbers in the frame's own units (see [Profile]); the flag byte stays. */
     fun withHeightAndWeight(
