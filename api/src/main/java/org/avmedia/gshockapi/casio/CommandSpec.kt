@@ -133,6 +133,7 @@ object CommandTable {
             writeOnly(0x25, "leap seconds", LongProcess.TIME_EXCHANGE),
             readOnly(0x26, "module id"),
             readOnly(0x28, "watch condition", min = 9, unsolicited = true),
+            rw(0x2A, "program timer (interval timer)", ReadSpec(minValue = 16), back = CHECKED),
             rw(0x2D, "exercise profile (older models)"),
             rw(0x2E, "tide", ReadSpec(minValue = 6, options = ONE, matchOptions = 1), back = CHECKED),
             rw(0x2F, "time exchange value"),
