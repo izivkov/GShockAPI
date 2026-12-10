@@ -294,7 +294,11 @@ object BasicHealthFieldsCodec {
     val NIGHT_BYTES: Set<Int> = (NIGHT_START_INDEX..NIGHT_END_INDEX + 1).map { it + 1 }.toSet()
 }
 
-/** Step goal (0x43): index 0 to 2 are the daily steps, three bytes, low byte first. Other bytes are never touched. */
+/**
+ * Step goal (0x43): index 0 to 2 are the daily steps, three bytes, low byte first. Index 5 to 7 are the monthly running
+ * distance goal in tenths of a kilometre, low byte first (checked on a GBX-H5600: 50 km written as F4 01 00 and kept).
+ * Other bytes are never touched.
+ */
 object StepGoalCodec {
     const val CODE = 0x43
     const val MIN_STEPS = 100
@@ -315,6 +319,29 @@ object StepGoalCodec {
     }
 
     val BYTES: Set<Int> = setOf(1, 2, 3)
+
+    private const val RUN_DISTANCE_INDEX = 5
+    const val MAX_RUN_DISTANCE = 100_000
+
+    /** The monthly running distance goal in tenths of a kilometre (0 is no goal); null for a frame without it. */
+    fun monthlyRunDistance(frame: ByteArray): Int? {
+        if (!Frame.hasIndex(frame, CODE, RUN_DISTANCE_INDEX + 2)) return null
+        return (0..2).sumOf { (Frame.u8(frame, RUN_DISTANCE_INDEX + it) ?: return null) shl (8 * it) }
+    }
+
+    /** Sets the monthly running distance goal in tenths of a kilometre, 0 to [MAX_RUN_DISTANCE]; the step goal stays. */
+    fun withMonthlyRunDistance(
+        frame: ByteArray,
+        tenthsKm: Int,
+    ): ByteArray? {
+        if (monthlyRunDistance(frame) == null || tenthsKm !in 0..MAX_RUN_DISTANCE) return null
+        return Frame.withBytes(
+            frame,
+            (0..2).associate { RUN_DISTANCE_INDEX + it to ((tenthsKm shr (8 * it)) and 0xFF) },
+        )
+    }
+
+    val RUN_DISTANCE_BYTES: Set<Int> = (RUN_DISTANCE_INDEX + 1..RUN_DISTANCE_INDEX + 3).toSet()
 }
 
 /**
