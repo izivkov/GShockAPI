@@ -21,6 +21,8 @@ data class SleepData(
     val stages: List<SleepStage>,
     /** Start of the newest timeline record: its night's start. */
     val stagesStart: LocalDateTime?,
+    /** The stage changes of every timeline record of the transfer by the date of its night, oldest first each. */
+    val stagesByNight: Map<LocalDate, List<SleepStage>> = emptyMap(),
 )
 
 @Keep
