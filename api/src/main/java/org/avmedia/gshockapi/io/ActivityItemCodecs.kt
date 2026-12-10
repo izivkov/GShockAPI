@@ -576,6 +576,8 @@ object HeartRateFlagsCodec {
  * The distance alert is kept on Running and Walking only. The altitude alert is stored on Running and Walking, but the
  * DW-H5600 has no altimeter and its menu lists only calories, time and distance. The on/off of all alerts of an activity
  * is [RunMeasurementCodec.withTrainingAlerts].
+ *
+ * The frame is only reached through the wrapper ([ActivityItemCodec]): a GBX-H5600 refuses a bare 0x55 read (status 81).
  */
 object TrainingAlertCodec {
     const val CODE = 0x55

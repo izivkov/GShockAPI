@@ -165,6 +165,7 @@ object CommandTable {
             rw(0x52, "widgets", back = CHECKED),
             rw(0x53, "activity list", ReadSpec(minValue = 14), back = CHECKED),
             rw(0x54, "activity item wrapper", ReadSpec(options = 1..8), back = CHECKED),
+            // A GBX-H5600 refuses a bare 0x55 read (status 81); its training alerts are read per activity through 0x54.
             rw(0x55, "setting 55", ReadSpec(minValue = 14), back = CHECKED),
             rw(0x56, "activity value 56", ReadSpec(options = ONE, matchOptions = 0), back = CHECKED),
             rw(0x57, "stride", ReadSpec(minValue = 2), back = CHECKED),
