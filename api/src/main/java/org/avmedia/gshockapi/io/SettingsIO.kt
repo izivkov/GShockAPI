@@ -54,6 +54,10 @@ object SettingsIOFunctional {
     private const val SOUND_ONLY = 0b0100 // Sound only (0x4)
     private const val SILENT = 0b0000 // silent (0x0)
 
+    /**
+     * Hourly signal, byte 12 bit 0x20 of the extended frame (DW-H5600 family). Checked on a GBX-H5600: set, the
+     * watch beeps on the hour; cleared, it stops.
+     */
     private const val CHIME = 0b00100000
 
     enum class SettingType {
