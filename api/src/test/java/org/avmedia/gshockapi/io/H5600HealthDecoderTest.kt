@@ -112,12 +112,25 @@ class H5600HealthDecoderTest {
     @Test
     fun readsWatchConditionFlagsForLifeLogAndActivityLog() {
         val head = header(steps = 0, energy = 0)
-        val condition = byteArrayOf(0x28, 0x06, 0x1A, 0, 0, 0xFA.toByte(), 0, 0, 5, 1)
+        // Workouts waiting (byte 7 is 1) and LifeLog waiting (byte 9).
+        val condition = byteArrayOf(0x28, 0x06, 0x1A, 0, 0, 0xFA.toByte(), 0, 1, 0, 1)
 
         val data = H5600HealthDecoder.decode(notifications(head), emptyMap(), zone, watchCondition = condition)
 
         assertEquals(true, data?.h5600?.lifeLogPending)
         assertEquals(true, data?.h5600?.activityLogPending)
+    }
+
+    @Test
+    fun byteEightAloneIsNoWaitingWorkout() {
+        val head = header(steps = 0, energy = 0)
+        // Byte 8 is 04 while a workout runs on the watch; nothing is waiting.
+        val running = byteArrayOf(0x28, 0x06, 0x1A, 0, 0, 0xFA.toByte(), 0, 0, 4, 0)
+
+        val data = H5600HealthDecoder.decode(notifications(head), emptyMap(), zone, watchCondition = running)
+
+        assertEquals(false, data?.h5600?.lifeLogPending)
+        assertEquals(false, data?.h5600?.activityLogPending)
     }
 
     @Test

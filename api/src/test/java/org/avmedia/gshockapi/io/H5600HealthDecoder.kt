@@ -117,7 +117,6 @@ object H5600HealthDecoder {
     private const val CLOSED_HEART_RATE_TAG = 0x5E
     private const val CLOSED_HEART_RATE_AT = 99
     private const val WATCH_CONDITION_LIFELOG_BYTE = 9
-    private const val WATCH_CONDITION_ACTIVITY_BYTE = 8
     private val HEADER_MAGIC = byteArrayOf(0x00, 0x0F, 0x00, 0x00, 0x00)
     private val FRAME_ORDER = intArrayOf(0x65, 0x50, 0x51, 0x52, 0x53, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x63, 0x72)
 
@@ -254,7 +253,8 @@ object H5600HealthDecoder {
                 earlierHours = earlierHours,
                 stepGoal = stepGoal,
                 lifeLogPending = watchFlags?.let { it[WATCH_CONDITION_LIFELOG_BYTE].toInt() != 0 },
-                activityLogPending = watchFlags?.let { it[WATCH_CONDITION_ACTIVITY_BYTE].toInt() != 0 },
+                // Waiting workouts are frame byte 7 (1 or 2), see [WorkoutReadTrigger]; byte 8 is set while a workout runs.
+                activityLogPending = watchFlags?.let { WorkoutReadTrigger.waiting(WorkoutReadTrigger.flagOf(it)) },
             )
 
         return StepCounterData(
