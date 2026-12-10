@@ -122,3 +122,30 @@ object ProgramTimerCodec {
     /** The bytes a change of timer [n] may touch (seconds and minutes, never the kind). */
     fun timerBytes(n: Int): Set<Int> = setOf(at(n), at(n) + 1)
 }
+
+/**
+ * Timer name (0x44): the name of each of the interval timer's five timers ([ProgramTimerCodec]). Read with the timer's
+ * number (`44 01` to `44 05`); the answer is `44 <n> <name>`: the name in ASCII, filled with 00 to the end of the frame
+ * (20 bytes on a GBX-H5600). The watch's own names are WORKOUT_1 to WORKOUT_5, as read from a GBX-H5600. Read only.
+ */
+object TimerNameCodec {
+    const val CODE = 0x44
+    const val TIMERS = 5
+
+    private const val INDEX_AT = 1
+    private const val NAME_AT = 2
+
+    data class Name(val timer: Int, val name: String)
+
+    fun request(n: Int): ByteArray = byteArrayOf(CODE.toByte(), n.toByte())
+
+    /** The timer and its name, or null when the frame is not the known layout (wrong code, timer outside 1 to 5, no name bytes). */
+    fun parse(frame: ByteArray): Name? {
+        if (frame.size <= NAME_AT || frame[0] != CODE.toByte()) return null
+        val n = frame[INDEX_AT].toInt() and 0xFF
+        if (n !in 1..TIMERS) return null
+        val bytes = frame.copyOfRange(NAME_AT, frame.size)
+        val end = bytes.indexOf(0).let { if (it < 0) bytes.size else it }
+        return Name(n, String(bytes, 0, end, Charsets.US_ASCII))
+    }
+}
