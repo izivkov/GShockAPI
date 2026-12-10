@@ -156,6 +156,7 @@ object CommandTable {
             rw(0x44, "timer name", ReadSpec(options = ONE, matchOptions = 1)),
             rw(0x45, "profile", ReadSpec(minValue = 9), back = CHECKED),
             CommandSpec(0x47, "setup done (watch to app)", unsolicited = true),
+            CommandSpec(0x48, "phone distance for a workout", write = WriteSpec(), unsolicited = true),
             CommandSpec(0x49, "connection check", write = WriteSpec(), unsolicited = true),
             rw(0x4E, "activity value", ReadSpec(options = ONE, matchOptions = 1), back = CHECKED),
             rw(0x4F, "physical settings", ReadSpec(minValue = 9), back = CHECKED),
