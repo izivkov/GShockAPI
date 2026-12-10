@@ -214,7 +214,8 @@ enum class LengthUnit(val bit: Boolean, val label: String) {
 
 /**
  * Fields of the basic settings (0x13) that the health settings screen uses:
- * index 11 bit 0 length unit (0 km, 1 miles), bit 1 step reminder;
+ * index 11 bit 0 length unit (0 km, 1 miles), bit 1 step reminder, bit 6 wear detection (the back of the watch senses
+ * when it is worn; checked on a GBX-H5600: set and cleared, read back and kept);
  * index 12, 13 night window start hour and minute, index 14, 15 end hour and minute.
  */
 object BasicHealthFieldsCodec {
@@ -224,12 +225,14 @@ object BasicHealthFieldsCodec {
     private const val NIGHT_END_INDEX = 14
     private const val UNIT_BIT = 0x01
     private const val REMINDER_BIT = 0x02
+    private const val WEAR_BIT = 0x40
 
     data class Fields(
         val unit: LengthUnit,
         val stepReminder: Boolean,
         val nightStart: Pair<Int, Int>,
         val nightEnd: Pair<Int, Int>,
+        val wearDetection: Boolean = false,
     )
 
     fun parse(frame: ByteArray): Fields? {
@@ -240,6 +243,7 @@ object BasicHealthFieldsCodec {
             stepReminder = flags and REMINDER_BIT != 0,
             nightStart = Frame.time(frame, NIGHT_START_INDEX) ?: return null,
             nightEnd = Frame.time(frame, NIGHT_END_INDEX) ?: return null,
+            wearDetection = flags and WEAR_BIT != 0,
         )
     }
 
@@ -252,6 +256,11 @@ object BasicHealthFieldsCodec {
         frame: ByteArray,
         unit: LengthUnit,
     ): ByteArray? = withFlag(frame, UNIT_BIT, unit.bit)
+
+    fun withWearDetection(
+        frame: ByteArray,
+        on: Boolean,
+    ): ByteArray? = withFlag(frame, WEAR_BIT, on)
 
     private fun withFlag(
         frame: ByteArray,
