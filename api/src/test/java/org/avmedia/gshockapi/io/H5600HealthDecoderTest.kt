@@ -257,4 +257,17 @@ class H5600HealthDecoderTest {
         assertEquals(listOf(30, 120, 120, 120), earlier.map { it.steps })
         assertEquals(1140, data.hourlyByHour.filterNotNull().sum() + earlier.sumOf { it.steps!! })
     }
+
+    @Test
+    fun theAnnouncedLineNamesTheSectionsInOrderAndThoseNotConfirmed() {
+        assertEquals(
+            "LifeLog announced: 00/20 50/64; not confirmed: 50; stalled",
+            H5600HealthDecoder.announcedLine(linkedMapOf(0 to 20, 0x50 to 64), setOf(0), "stalled"),
+        )
+        assertEquals(
+            "LifeLog announced: 00/20 5A/12; done",
+            H5600HealthDecoder.announcedLine(linkedMapOf(0 to 20, 0x5A to 12), setOf(0, 0x5A), "done"),
+        )
+        assertEquals("LifeLog announced: none; not ready", H5600HealthDecoder.announcedLine(emptyMap(), emptySet(), "not ready"))
+    }
 }

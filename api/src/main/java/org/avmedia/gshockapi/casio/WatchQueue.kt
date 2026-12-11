@@ -19,10 +19,25 @@ fun interface WatchTransport {
         channel: WatchChannel,
         frame: ByteArray,
     ): Boolean
+
+    /** [write] with the GATT status of a failed write, when Android gave one. */
+    suspend fun writeResult(
+        channel: WatchChannel,
+        frame: ByteArray,
+    ): WriteResult = WriteResult(write(channel, frame))
 }
 
-/** How one request ended. [answer] is set for a read. */
-class Outcome(val ok: Boolean, val reason: String? = null, val answer: ByteArray? = null) {
+/** How one GATT write ended: [ok], else the GATT [status] of the failed write (null: none came, a timeout or no link). */
+data class WriteResult(val ok: Boolean, val status: Int? = null) {
+    companion object {
+        /** The reason of a write that failed: the watch refused it ([status]), or no write result came. */
+        fun reason(status: Int?): String =
+            if (status != null) "The watch refused the write (GATT status $status)." else "The write to the watch failed."
+    }
+}
+
+/** How one request ended. [answer] is set for a read; [status] is the GATT status of a refused write. */
+class Outcome(val ok: Boolean, val reason: String? = null, val answer: ByteArray? = null, val status: Int? = null) {
     companion object {
         fun failed(reason: String) = Outcome(false, reason)
     }
@@ -139,14 +154,17 @@ class WatchQueue(
         verdict: Verdict.Send,
     ): Outcome {
         if (channel != WatchChannel.READ_REQUEST) {
-            val ok = transport.write(channel, verdict.frame)
-            return if (ok) Outcome(true) else Outcome.failed("The write to the watch failed.")
+            val result = transport.writeResult(channel, verdict.frame)
+            return if (result.ok) Outcome(true) else Outcome(false, WriteResult.reason(result.status), status = result.status)
         }
 
         val w = Waiting(verdict.frame)
         synchronized(lock) { waiting = w }
         try {
-            if (!transport.write(channel, verdict.frame)) return Outcome.failed("The read request could not be sent.")
+            val sent = transport.writeResult(channel, verdict.frame)
+            if (!sent.ok) {
+                return Outcome(false, "The read request could not be sent" + (sent.status?.let { " (GATT status $it)." } ?: "."), status = sent.status)
+            }
             val limit = verdict.spec?.timeoutMs ?: readTimeoutMs
             val answer =
                 try {
@@ -195,6 +213,12 @@ object WatchLink {
         handle: GetSetMode,
         data: ByteArray,
     ): Boolean = queue.enqueue(handle, data).await().ok
+
+    /** Like [writeChecked], with the GATT status of a write the watch refused. */
+    suspend fun writeResult(
+        handle: GetSetMode,
+        data: ByteArray,
+    ): WriteResult = queue.enqueue(handle, data).await().let { WriteResult(it.ok, it.status) }
 
     private val source = ThreadLocal<UUID?>()
 

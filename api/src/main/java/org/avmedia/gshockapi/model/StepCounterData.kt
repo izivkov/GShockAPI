@@ -47,8 +47,24 @@ data class StepCounterData(
     val warnings: List<String> = emptyList(),
     // DW-H5600 health data (energy, heart rate, goal). Null for ABL-100 and other watches.
     val h5600: H5600HealthData? = null,
+    /** The DW-H5600 LifeLog read stopped before the watch's END: only the blocks it confirmed, the rest is still on the watch. */
+    val stoppedEarly: Boolean = false,
+    /**
+     * The read was left for the watch's next connection, and why ([NEXT_LINK_BUSY], [NEXT_LINK_DROPPED],
+     * [NEXT_LINK_NO_SETUP]): an expected case, not a failure. Null for every other read.
+     */
+    val atNextLink: String? = null,
 ) {
     companion object {
+        /** The watch answered busy (reason 4) from the first poll. */
+        const val NEXT_LINK_BUSY = "the watch is busy"
+
+        /** The link ended while the read waited for the watch's setup (`47 01`). */
+        const val NEXT_LINK_DROPPED = "the link dropped"
+
+        /** The watch sent no `47 01` on this link in time. */
+        const val NEXT_LINK_NO_SETUP = "the watch's setup did not end on this link"
+
         fun unavailable() =
             StepCounterData(
                 timestamp = null,

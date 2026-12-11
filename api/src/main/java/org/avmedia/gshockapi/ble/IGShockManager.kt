@@ -18,6 +18,7 @@ import org.avmedia.gshockapi.ProgressEvents
 import org.avmedia.gshockapi.casio.CasioConstants
 import org.avmedia.gshockapi.casio.CommandTable
 import org.avmedia.gshockapi.casio.WatchChannel
+import org.avmedia.gshockapi.casio.WriteResult
 import timber.log.Timber
 import java.util.UUID
 
@@ -89,6 +90,12 @@ interface GShock {
         data: ByteArray,
     ): Boolean
 
+    /** [writeChecked] with the GATT status of a failed write, when Android gave one. */
+    suspend fun writeResult(
+        handle: GetSetMode,
+        data: ByteArray,
+    ): WriteResult = WriteResult(writeChecked(handle, data))
+
     /**
      * Like [write], but returns only once the write has completed: true if it succeeded,
      * false if it failed or could not be sent.
@@ -123,6 +130,9 @@ private class GShockManagerImpl(
     private lateinit var device: BluetoothDevice
     override var connectionState = ConnectionState.DISCONNECTED
     private lateinit var onConnected: OnConnectedType
+
+    /** What the end of this manager's connection reports: a drop of a link that was up, or the end of an attempt. */
+    private val ends = ConnectionEnds()
 
     init {
         connectionObserver = ConnectionEventHandler()
@@ -226,6 +236,7 @@ private class GShockManagerImpl(
     }
 
     override fun release() {
+        ends.released()
         connectionState = ConnectionState.DISCONNECTING
 
         scope.cancel()
@@ -263,6 +274,7 @@ private class GShockManagerImpl(
     inner class ConnectionEventHandler : ConnectionObserver {
         override fun onDeviceConnecting(device: BluetoothDevice) {
             Timber.i("$device onDeviceConnecting")
+            ends.connecting()
             connectionState = ConnectionState.CONNECTING
         }
 
@@ -279,8 +291,14 @@ private class GShockManagerImpl(
             reason: Int,
         ) {
             Timber.w("$device onDeviceFailedToConnect, reason=$reason")
-            ProgressEvents.onNext("ConnectionFailed")
             connectionState = ConnectionState.DISCONNECTED
+            // An attempt the app let go already: its waiter has ended, and a new attempt may be waiting now.
+            if (!ends.failedEndsAttempt()) {
+                Timber.i("$device: failure of an attempt this app let go, not reported")
+                return
+            }
+            ProgressEvents.onNext("ConnectionFailed")
+            ProgressEvents.onNext(ConnectionEnds.ATTEMPT_ENDED, device)
         }
 
         @SuppressLint("MissingPermission")
@@ -296,6 +314,7 @@ private class GShockManagerImpl(
             val name = resolveDeviceName(device.name)
             onConnected(name, device.address)
 
+            ends.ready()
             connectionState = ConnectionState.CONNECTED
             ProgressEvents.onNext("DeviceName", name)
             ProgressEvents.onNext("DeviceAddress", device.address)
@@ -316,7 +335,15 @@ private class GShockManagerImpl(
             device: BluetoothDevice,
             reason: Int,
         ) {
-            ProgressEvents.onNext("Disconnect", device)
+            val end = ends.disconnected()
+            if (end.reportsDrop) {
+                ProgressEvents.onNext("Disconnect", device)
+            } else {
+                org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+                    "Connection to ${device.address} ended before it was up, after this app let it go: not a link drop",
+                )
+            }
+            if (end.endsAttempt) ProgressEvents.onNext(ConnectionEnds.ATTEMPT_ENDED, device)
             org.avmedia.gshockapi.casio.ConnectionSetup.onLinkLost()
             // A LifeLog read in progress ends with the link (it must not run its setup on the next one).
             org.avmedia.gshockapi.io.H5600HealthIO.onLinkLost()
@@ -500,18 +527,23 @@ private class GShockManagerImpl(
     override suspend fun writeChecked(
         handle: GetSetMode,
         data: ByteArray,
-    ): Boolean {
+    ): Boolean = writeResult(handle, data).ok
+
+    override suspend fun writeResult(
+        handle: GetSetMode,
+        data: ByteArray,
+    ): WriteResult {
         // The link is away (an always-connected watch drops by design): wait for it, else fail plainly.
         if (characteristicUUIDs.isEmpty() &&
             !ReconnectWait.awaitLink({ characteristicUUIDs.isNotEmpty() && writeCharacteristicHolder != null })
         ) {
             ProgressEvents.onNext("ApiError", ReconnectWait.NOT_CONNECTED_MESSAGE)
-            return false
+            return WriteResult(false)
         }
 
         if (!isServiceSupported(handle)) {
             Timber.e("${handle.name.lowercase()} feature not supported")
-            return false
+            return WriteResult(false)
         }
 
         val characteristic =
@@ -532,7 +564,7 @@ private class GShockManagerImpl(
                 "Cannot write handle=${handle.name} characteristic=${characteristic?.uuid}: " +
                     "properties=${characteristic?.properties?.let(::propsToString) ?: "unavailable"}",
             )
-            return false
+            return WriteResult(false)
         }
 
         val isStartupRead = handle == GetSetMode.GET && data.firstOrNull()?.toInt()?.and(0xFF) in setOf(0x10, 0x22)
@@ -542,11 +574,11 @@ private class GShockManagerImpl(
         }
 
         return try {
-            val finished = CompletableDeferred<Boolean>()
+            val finished = CompletableDeferred<WriteResult>()
             writeCharacteristic(characteristic, data, writeType)
                 .done {
                     if (isStartupRead) Timber.i("Startup read write completed: request=0x$requestHex")
-                    finished.complete(true)
+                    finished.complete(WriteResult(true))
                 }
                 .fail { _, status ->
                     Timber.e(
@@ -555,17 +587,17 @@ private class GShockManagerImpl(
                             "properties=${characteristic?.properties?.let(::propsToString)} " +
                             "writeType=$writeType status=$status",
                     )
-                    finished.complete(false)
+                    finished.complete(WriteResult(false, status))
                 }
-                .invalid { finished.complete(false) }
+                .invalid { finished.complete(WriteResult(false)) }
                 .enqueue()
             withTimeoutOrNull(CommandTable.REQUEST_TIMEOUT_MS) { finished.await() }
-                ?: false.also { Timber.w("No write result within ${CommandTable.REQUEST_TIMEOUT_MS} ms: request=0x$requestHex") }
+                ?: WriteResult(false).also { Timber.w("No write result within ${CommandTable.REQUEST_TIMEOUT_MS} ms: request=0x$requestHex") }
         } catch (e: Exception) {
             Timber.e(e, "Error writing to characteristic ${characteristic?.uuid}")
             ProgressEvents.onNext("ApiError", "Failed to write data: ${e.message}")
             disconnect()
-            false
+            WriteResult(false)
         }
     }
 }

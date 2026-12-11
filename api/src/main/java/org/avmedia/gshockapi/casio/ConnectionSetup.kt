@@ -11,6 +11,9 @@ import kotlin.time.Duration.Companion.milliseconds
  * read `0x11` and write it back with byte index 4 bit 2 cleared; on a reconnect of the always-connect kind (9 or 10)
  * also read `0x3B` and write it back unchanged, then read `0x3A` and write it back with bytes index 7 and 8 set to
  * `DC 05`. The "settings data for this kind of connection" step is not traced and is left out.
+ * The end of the setup on kinds 0, 1, 9 and 10 (9 and 10 read `0x26` first), as the watch's own app: read `0x28`, then
+ * the time step: write `0x25` (leap seconds), the time (read `0x1D`, write the DST values, write `0x09`), then read
+ * `0x28` again. The watch's own ask for the time (`39 02`) runs the same time step.
  *
  * Driven by the frames the watch sends; one run per connection ([reset] at the start of a connection).
  * Never answers a frame it did not ask for.
@@ -25,6 +28,10 @@ object ConnectionSetup {
     private const val CODE_NAME = 0x23
     private const val CODE_CONDITION = 0x28
     private const val CODE_TIME_MANAGER = 0x39
+    private const val CODE_DEVICE_INFO = 0x26
+
+    /** The leap seconds the watch's own app writes before the time: 18 s now, 18 s at the next change, from 2017-01-01. */
+    val LEAP_SECONDS: ByteArray = byteArrayOf(0x25, 0x18, 0x18, 0x17, 0x20, 0x01, 0x01)
     private val ALWAYS_CONNECT_KINDS = setOf(9, 10)
 
     /** 13: the watch connected itself after sleep, 14: after a link loss. The setup on these kinds: no 0x11, 0x3A, 0x3B; the 0x39 exchange. */
@@ -44,20 +51,31 @@ object ConnectionSetup {
 
     /**
      * The end of the setup, run on every connection (kind 14 included): the time and the DST values.
-     * The default hands them to the library's own time setter.
+     * The default hands them to the library's own time setter. [then] runs once the write ended (written or failed):
+     * the setup's `0x28` read after the time.
      */
-    @Volatile var timeWriter: () -> Unit = {
+    @Volatile var timeWriter: (then: () -> Unit) -> Unit = { then ->
         CoroutineScope(Dispatchers.IO).launch {
-            runCatching { org.avmedia.gshockapi.io.TimeIO.set() }
-                .onFailure { ConnectionKeepAlive.log("time write failed: ${it.message}") }
+            try {
+                runCatching { org.avmedia.gshockapi.io.TimeIO.set() }
+                    .onFailure { ConnectionKeepAlive.log("time write failed: ${it.message}") }
+            } finally {
+                runCatching { then() }
+            }
         }
     }
 
     /** The `0x10` answer held back because a transfer was active; run by [onTransferEnded]. */
     @Volatile private var deferredKind: String? = null
 
+    /** Counts the link drops, so a wait for `47 01` knows that its link is gone. */
+    @Volatile private var linkLosses = 0
+
     /** The link dropped (the watch reconnects by itself, no `connect()`): the next `0x10` answer starts a new setup. */
-    fun onLinkLost() = reset()
+    fun onLinkLost() {
+        linkLosses++
+        reset()
+    }
 
     /**
      * A LifeLog or workout transfer ended: run the setup that was deferred while it was active.
@@ -121,13 +139,28 @@ object ConnectionSetup {
      * both are so within [timeoutMs]; false: the transfer is left out on this link (a transfer started without `47 01` on a
      * first connection after pairing got no answer and the watch dropped the link). Waiting holds nothing: settings reads go on.
      */
-    suspend fun awaitWatchSetup(timeoutMs: Long = watchSetupWaitMs): Boolean {
+    suspend fun awaitWatchSetup(timeoutMs: Long = watchSetupWaitMs): Boolean = awaitWatchSetupResult(timeoutMs) == SetupWait.DONE
+
+    /** How a wait for the watch's setup ended. */
+    enum class SetupWait { DONE, LINK_GONE, TIMED_OUT }
+
+    /** [awaitWatchSetup], and why it ended: a link that drops while the wait runs ends it at once ([SetupWait.LINK_GONE]). */
+    suspend fun awaitWatchSetupResult(timeoutMs: Long = watchSetupWaitMs): SetupWait {
+        val losses = linkLosses
         awaitIdle()
-        if (watchSetupDone) return true
         return kotlinx.coroutines.withTimeoutOrNull(timeoutMs.milliseconds) {
-            while (!watchSetupDone) kotlinx.coroutines.delay(100.milliseconds)
-            true
-        } ?: false
+            var result: SetupWait? = null
+            while (result == null) {
+                result =
+                    when {
+                        linkLosses != losses -> SetupWait.LINK_GONE
+                        watchSetupDone -> SetupWait.DONE
+                        else -> null
+                    }
+                if (result == null) kotlinx.coroutines.delay(100.milliseconds)
+            }
+            result
+        } ?: SetupWait.TIMED_OUT
     }
 
     /** `47 01` came (called by [ConnectionKeepAlive.onSetup]). */
@@ -228,10 +261,27 @@ object ConnectionSetup {
             return
         }
         step = Step.DONE
+        if (reconnectKind) {
+            ConnectionKeepAlive.writer.request(CODE_DEVICE_INFO)
+            ConnectionKeepAlive.log("0x26 requested")
+        }
         ConnectionKeepAlive.writer.request(CODE_CONDITION)
         ConnectionKeepAlive.log("0x28 watch condition requested")
-        timeWriter()
+        timeStep()
         ConnectionKeepAlive.log("time and DST write started")
+    }
+
+    /**
+     * The time step of the watch's own app, at the end of the setup and on `39 02`: the leap seconds (`0x25`), the time
+     * (read `0x1D`, write the DST values, write `0x09`), then `0x28` once the time write ended.
+     */
+    private fun timeStep() {
+        ConnectionKeepAlive.writer.writeAllFeatures(LEAP_SECONDS.copyOf())
+        ConnectionKeepAlive.log("0x25 leap seconds written: " + LEAP_SECONDS.joinToString(" ") { "%02X".format(it) })
+        timeWriter {
+            ConnectionKeepAlive.writer.request(CODE_CONDITION)
+            ConnectionKeepAlive.log("0x28 watch condition requested after the time write")
+        }
     }
 
     fun on3b(data: String) {
@@ -273,10 +323,8 @@ object ConnectionSetup {
     }
 
     private fun timeUpdate() {
-        ConnectionKeepAlive.log("leap-second write 25 18 18 17 20 01 01 skipped (values not confirmed)")
-        timeWriter()
-        ConnectionKeepAlive.writer.request(CODE_CONDITION)
-        ConnectionKeepAlive.log("time update: time and DST write started, 0x28 requested")
+        timeStep()
+        ConnectionKeepAlive.log("time update: time and DST write started")
     }
 
     /** The watch's `39` value (read at setup, and whenever it notifies again). Kinds 13 and 14 only. */

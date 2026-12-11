@@ -46,6 +46,24 @@ object H5600HealthIO {
     /** How long an attempt waits for the watch to report ready after START (observed: 6 to 50 s). */
     @Volatile internal var readyWaitMs = 60_000L
 
+    /**
+     * Once the watch reported ready, no frame from it for this long ends the attempt (before: only the attempt's
+     * [OVERALL_TIMEOUT_MS]). Holds until the first block is confirmed; [stallAfterBlockMs] after it.
+     */
+    @Volatile internal var stallMs = 20_000L
+
+    /**
+     * The stall limit once a block of the attempt was confirmed: the gaps between blocks of a good read are 1 to 2 s.
+     * Never longer than [stallMs].
+     */
+    @Volatile internal var stallAfterBlockMs = 10_000L
+
+    /**
+     * A watch whose poll answers are all busy with reason 4 from the first one is left alone after this long: it stays busy
+     * until its link ends, so polling on only costs the 60 s of [readyWaitMs] and three attempts.
+     */
+    @Volatile internal var busyGiveUpMs = 8_000L
+
     /** What a read on a set-up link asks before START: the step goal and the watch condition, both used by the decoder. */
     internal val QUICK_SETUP_COMMANDS: List<Int> = listOf(STEP_GOAL_COMMAND, WATCH_CONDITION_COMMAND)
     private const val MAX_TRANSFER_ATTEMPTS = 3
@@ -57,11 +75,26 @@ object H5600HealthIO {
         val notifications = mutableListOf<ByteArray>()
         val announcements = mutableMapOf<Int, Int>()
         val setupReplies = Channel<ByteArray>(Channel.UNLIMITED)
-        val convoyReplies = Channel<Unit>(Channel.UNLIMITED)
+        val convoyReplies = Channel<ByteArray>(Channel.UNLIMITED)
         val finished = CompletableDeferred<Unit>()
         var watchCondition: ByteArray? = null
         var bulkCount = 0
         var silent = false
+
+        /** The blocks the watch ended (`07 2E <index>`, echoed: confirmed), and how many CONVOY notifications came up to the last one. */
+        val confirmed = linkedSetOf<Int>()
+        var confirmedNotifications = 0
+
+        /** When the watch's last frame came (any channel). */
+        @Volatile var lastFrameMs = 0L
+
+        /** No frame for the stall limit ([stallLimitMs]): the attempt ended. */
+        @Volatile var stalled = false
+
+        @Volatile var stallLimitMs = 0L
+
+        /** The watch answered every poll busy with reason 4: the read is left for its next link. */
+        @Volatile var busy = false
 
         /** The link dropped during this attempt. */
         @Volatile var lost = false
@@ -108,6 +141,9 @@ object H5600HealthIO {
     fun onStatus(hex: String) = onNotification(H5600Channel.STATUS, hex)
 
     private var requestRunning = false
+
+    /** The not-ready poll answers of the running read, each reason logged once. */
+    private var notReady = NotReadyAnswers()
 
     /** When the running request started, for the read time in the app log. */
     @Volatile private var requestStartedMs = 0L
@@ -162,10 +198,11 @@ object H5600HealthIO {
         }
         lastError = null
         workoutsTried = false
+        synchronized(lock) { notReady = NotReadyAnswers() }
         requestStartedMs = System.currentTimeMillis()
         var locked = false
         try {
-            if (!watchSetupReady()) return StepCounterData.unavailable()
+            watchSetupMissing()?.let { return it }
             // No START in the middle of a time or settings exchange (the reads of the time exchange are counted one by one).
             WatchExchange.awaitNoSettingsExchange()
             // One exchange on the link at a time: a raw or settings read in progress finishes first.
@@ -193,18 +230,36 @@ object H5600HealthIO {
 
     /**
      * The connection setup runs first and the watch's own setup ends with `47 01`: before that no transfer and no setup
-     * reads of ours (they took the setup's answers). Without `47 01` the read is left out on this link (false).
+     * reads of ours (they took the setup's answers). Without `47 01` the read is left out on this link and marked for the
+     * next one (a link the phone made, kinds 0 and 10, may get none; the watch then ends it and comes back by itself with
+     * its full setup). A link that drops during the wait ends it at once. Null: the setup is done, the read goes on.
      */
-    private suspend fun watchSetupReady(): Boolean {
-        if (!org.avmedia.gshockapi.casio.ConnectionSetup.watchSetupDone) {
+    private suspend fun watchSetupMissing(): StepCounterData? {
+        val setup = org.avmedia.gshockapi.casio.ConnectionSetup
+        if (!setup.watchSetupDone) {
             org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read waits for 47 01 (the watch's setup)")
         }
-        if (org.avmedia.gshockapi.casio.ConnectionSetup.awaitWatchSetup()) return true
-        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
-            "LifeLog read left out: no 47 01 in ${org.avmedia.gshockapi.casio.ConnectionSetup.watchSetupWaitMs / 1000} s on this link",
-        )
-        lastError = "The watch has not finished its setup on this connection. The LifeLog is read at the next connection."
-        return false
+        val why =
+            when (setup.awaitWatchSetupResult()) {
+                org.avmedia.gshockapi.casio.ConnectionSetup.SetupWait.DONE -> return null
+                org.avmedia.gshockapi.casio.ConnectionSetup.SetupWait.LINK_GONE -> {
+                    org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read left out: the link dropped while it waited for 47 01")
+                    StepCounterData.NEXT_LINK_DROPPED
+                }
+                org.avmedia.gshockapi.casio.ConnectionSetup.SetupWait.TIMED_OUT -> {
+                    org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+                        "LifeLog read left out: no 47 01 in ${setup.watchSetupWaitMs / 1000} s on this link",
+                    )
+                    StepCounterData.NEXT_LINK_NO_SETUP
+                }
+            }
+        lastError =
+            if (why == StepCounterData.NEXT_LINK_DROPPED) {
+                "The watch disconnected before the LifeLog read. It is read at the next connection."
+            } else {
+                "The watch has not finished its setup on this connection. The LifeLog is read at the next connection."
+            }
+        return StepCounterData.unavailable().copy(atNextLink = why)
     }
 
     /** Up to [MAX_TRANSFER_ATTEMPTS] attempts; a dropped link ends them at once. */
@@ -247,6 +302,8 @@ object H5600HealthIO {
     ): AttemptOutcome {
         val transfer = Transfer(syncFor(peek), zone)
         synchronized(lock) { active = transfer }
+        // How the attempt ended once START went out, for the announced sections line.
+        var ending: String? = null
         try {
             Timber.i("H5600: LifeLog attempt start (peek=$peek, zone=$zone)")
             org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read starts (peek=$peek)")
@@ -271,21 +328,36 @@ object H5600HealthIO {
                 send(write)
             }
 
-            // Re-polls while the watch is silent, and gives up on this attempt after a few silent polls.
-            val watchdog = scope.launch { keepPolling(transfer) }
+            // Re-polls while the watch is silent, and gives up on this attempt after a few silent polls; then watches the
+            // stream for a stall.
+            val watchdog =
+                scope.launch {
+                    keepPolling(transfer)
+                    watchStall(transfer)
+                }
             val completed =
                 try {
                     withTimeoutOrNull(OVERALL_TIMEOUT_MS.milliseconds) { transfer.finished.await() } != null
                 } finally {
                     watchdog.cancel()
                 }
+            ending =
+                when {
+                    transfer.lost -> "link lost"
+                    transfer.sync.refusedReason != null -> "refused"
+                    transfer.busy -> "watch busy"
+                    transfer.silent -> "not ready"
+                    transfer.stalled -> "stalled"
+                    !completed -> "timed out"
+                    else -> "done"
+                }
             if (transfer.lost) return AttemptOutcome(StepCounterData.unavailable(), restart = false, lost = true)
-            if (transfer.silent) {
-                return AttemptOutcome(StepCounterData.unavailable(), restart = true)
-            }
-            if (!completed) {
-                lastError = "The sync did not finish. Open the Health screen to try again."
-            }
+            transfer.sync.refusedReason?.let { return refused(it) }
+            if (transfer.busy) return busyUntilNextLink()
+            // Not ready within the wait: a further attempt in the same read was not ready either.
+            if (transfer.silent) return notReadyInTime()
+            // A stall or the time limit: only the confirmed blocks are kept, the rest stays on the watch.
+            if (transfer.stalled || !completed) return afterStall(transfer, stepGoal)
 
             val snapshot = synchronized(lock) { transfer.notifications.toList() to transfer.announcements.toMap() }
             Timber.i(
@@ -330,6 +402,12 @@ object H5600HealthIO {
             }
             return AttemptOutcome(decoded, restart = false)
         } finally {
+            // Every attempt that sent START, also one that stalled or was not ready: which sections the watch announced.
+            ending?.let { how ->
+                val line = synchronized(lock) { H5600HealthDecoder.announcedLine(transfer.announcements.toMap(), transfer.confirmed.toSet(), how) }
+                Timber.i("H5600: %s", line)
+                org.avmedia.gshockapi.log.LibraryLog.log(org.avmedia.gshockapi.log.LibraryLog.Source.Health, line)
+            }
             setupWaiting = false
             synchronized(lock) { active = null }
             org.avmedia.gshockapi.casio.ConnectionSetup.onTransferEnded()
@@ -337,6 +415,120 @@ object H5600HealthIO {
             transfer.setupReplies.close()
             Timber.i("H5600: attempt end")
         }
+    }
+
+    /** The watch answered busy (reason 4) from the first poll: the read ends now and is for its next link. */
+    private fun busyUntilNextLink(): AttemptOutcome {
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read: the watch is busy (reason 4); read at the next link")
+        lastError = "The watch is busy. The LifeLog is read at the next connection."
+        return AttemptOutcome(StepCounterData.unavailable().copy(atNextLink = StepCounterData.NEXT_LINK_BUSY), restart = false)
+    }
+
+    /** The watch refused the read in a poll answer (battery low, too cold): it ends now, without a further attempt. */
+    private fun refused(reason: Int): AttemptOutcome {
+        val why =
+            when (reason) {
+                H5600LifeLogSync.REASON_BATTERY_LOW -> "the watch battery is too low for the LifeLog read"
+                else -> "the watch is too cold for the LifeLog read"
+            }
+        Timber.w("H5600: %s (reason %d)", why, reason)
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read ended: $why (reason $reason)")
+        lastError = "The LifeLog read ended: $why."
+        return AttemptOutcome(StepCounterData.unavailable(), restart = false)
+    }
+
+    /** The watch was not ready within [readyWaitMs]: the read ends, no further attempt. */
+    private fun notReadyInTime(): AttemptOutcome {
+        val why = "the watch was not ready in ${readyWaitMs / 1000} s"
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read ended: $why, no further attempt in this read")
+        lastError = "The LifeLog read ended: $why. Open the Health screen to try again."
+        return AttemptOutcome(StepCounterData.unavailable(), restart = false)
+    }
+
+    /**
+     * After the watch reported ready: ends the attempt when no frame came for [stallMs], [stallAfterBlockMs] once a block
+     * was confirmed.
+     */
+    private suspend fun watchStall(transfer: Transfer) {
+        transfer.lastFrameMs = System.currentTimeMillis()
+        while (!transfer.finished.isCompleted) {
+            val quiet = System.currentTimeMillis() - transfer.lastFrameMs
+            var line: String? = null
+            var waitMs = 0L
+            synchronized(lock) {
+                val limit = if (transfer.confirmed.isEmpty()) stallMs else minOf(stallMs, stallAfterBlockMs)
+                if (quiet <= limit) {
+                    // The next check lands just past the limit.
+                    waitMs = (limit - quiet + 5).coerceIn(10L, 1_000L)
+                } else {
+                    transfer.stallLimitMs = limit
+                    line = stallLine(quiet, limit, transfer.confirmed.size, transfer.announcements.keys.count { it !in transfer.confirmed })
+                }
+            }
+            val stallLine = line
+            if (stallLine == null) {
+                delay(waitMs.milliseconds)
+                continue
+            }
+            Timber.w("H5600: %s", stallLine)
+            org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(stallLine)
+            transfer.stalled = true
+            transfer.finished.complete(Unit)
+            break
+        }
+    }
+
+    /** The log line at a stall: how long the watch was quiet, the limit, and how far the stream got. Pure. */
+    internal fun stallLine(
+        quietMs: Long,
+        limitMs: Long,
+        confirmed: Int,
+        notConfirmed: Int,
+    ): String =
+        "LifeLog stall: no frame from the watch for %.1f s (limit %d s); %d blocks confirmed, %d announced not confirmed".format(
+            java.util.Locale.ROOT,
+            quietMs / 1000.0,
+            limitMs / 1000,
+            confirmed,
+            notConfirmed,
+        )
+
+    /**
+     * The end of an attempt the watch stopped answering ([Transfer.stalled]) or that ran out of time. The blocks it had
+     * confirmed are decoded and kept (the watch does not send them again); the open block was not confirmed, so it is still
+     * on the watch for the next read. Nothing confirmed: the attempt is tried again.
+     */
+    private fun afterStall(
+        transfer: Transfer,
+        stepGoal: Int?,
+    ): AttemptOutcome {
+        val (notifications, announced, blocks) =
+            synchronized(lock) {
+                Triple(
+                    transfer.notifications.take(transfer.confirmedNotifications),
+                    LinkedHashMap(transfer.announcements.filterKeys { it in transfer.confirmed }),
+                    transfer.confirmed.size,
+                )
+            }
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+            if (transfer.stalled) {
+                "LifeLog attempt ended: no frame from the watch for ${transfer.stallLimitMs / 1000} s ($blocks blocks confirmed before)"
+            } else {
+                "LifeLog attempt ended: its ${OVERALL_TIMEOUT_MS / 1000} s ran out ($blocks blocks confirmed before)"
+            },
+        )
+        val kept =
+            if (blocks == 0) {
+                null
+            } else {
+                H5600HealthDecoder.decode(notifications, announced, transfer.zone, stepGoal, transfer.watchCondition)
+            }
+        if (kept == null) return AttemptOutcome(StepCounterData.unavailable(), restart = true)
+        lastError = "The watch stopped answering during the LifeLog read. What it had sent is kept; the rest is read at the next read."
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+            "LifeLog read stopped early: steps ${kept.currentDaySteps} from $blocks confirmed blocks, the rest stays on the watch",
+        )
+        return AttemptOutcome(kept.copy(stoppedEarly = true), restart = false)
     }
 
     /**
@@ -349,12 +541,21 @@ object H5600HealthIO {
     private suspend fun keepPolling(transfer: Transfer) {
         val started = System.currentTimeMillis()
         var notReady = 0
+        // Every answer so far busy with reason 4 (null: none yet).
+        var onlyBusy: Boolean? = null
         while (!transfer.finished.isCompleted) {
             val reply = withTimeoutOrNull(POLL_REPLY_TIMEOUT_MS.milliseconds) { transfer.convoyReplies.receive() }
             if (!synchronized(lock) { transfer.sync.isPolling }) break
             notReady++
+            if (reply != null) onlyBusy = onlyBusy != false && H5600LifeLogSync.notReadyReason(reply) == H5600LifeLogSync.REASON_BUSY
+            if (onlyBusy == true && System.currentTimeMillis() - started > busyGiveUpMs) {
+                Timber.i("H5600: watch busy (reason 4) since the first poll, $notReady polls; the read waits for the next link")
+                transfer.busy = true
+                transfer.finished.complete(Unit)
+                break
+            }
             if (System.currentTimeMillis() - started > readyWaitMs) {
-                Timber.w("H5600: watch not ready after ${readyWaitMs / 1000} s ($notReady polls); restarting the attempt")
+                Timber.w("H5600: watch not ready after ${readyWaitMs / 1000} s ($notReady polls); the read ends")
                 transfer.silent = true
                 transfer.finished.complete(Unit)
                 break
@@ -425,9 +626,11 @@ object H5600HealthIO {
         val bytes = bytesOf(hex)
         val (writes, nowDone) =
             synchronized(lock) {
+                transfer.lastFrameMs = System.currentTimeMillis()
                 when (channel) {
                     H5600Channel.CONVOY -> {
-                        transfer.convoyReplies.trySend(Unit)
+                        transfer.convoyReplies.trySend(bytes)
+                        if (transfer.sync.isPolling) notReady.line(bytes)?.let { org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(it) }
                         transfer.notifications += bytes
                         transfer.bulkCount++
                         if (bytes.firstOrNull() != BULK_PREFIX_BYTE || transfer.bulkCount % BULK_LOG_EVERY == 0) {
@@ -441,6 +644,11 @@ object H5600HealthIO {
                             transfer.announcements[index] = length
                             Timber.i("H5600: announced index 0x${index.toString(16)} length $length")
                         }
+                        // The watch ended a block; the echo confirms it, and the watch does not send it again.
+                        if (bytes.size >= 3 && bytes[0] == 0x07.toByte() && bytes[1] == 0x2E.toByte() && transfer.sync.isTransferring) {
+                            transfer.confirmed += bytes[2].toInt() and 0xFF
+                            transfer.confirmedNotifications = transfer.notifications.size
+                        }
                     }
 
                     H5600Channel.STATUS -> {
@@ -453,7 +661,8 @@ object H5600HealthIO {
                 // While polling, the watchdog owns the poll timing. The busy re-polls scheduled by
                 // the sync would duplicate it, so they are dropped here.
                 val pending = if (transfer.sync.isPolling) next.filter { it.delayMs == 0L } else next
-                pending to transfer.sync.isFinished // capture isFinished; complete() moves below
+                // A refused read (battery low, too cold) ends at once.
+                pending to (transfer.sync.isFinished || transfer.sync.refusedReason != null) // complete() moves below
             }
         scope.launch {
             // Send all echo writes FIRST (e.g. the END echo for 04 2e), then signal

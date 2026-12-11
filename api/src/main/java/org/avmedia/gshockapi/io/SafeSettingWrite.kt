@@ -12,8 +12,11 @@ sealed class SettingWriteResult {
     data class Failed(val message: String) : SettingWriteResult()
 }
 
-/** Thrown by a write function when the watch did not confirm the write (no write result, or a failed one). */
-class WriteNotConfirmed(message: String) : Exception(message)
+/**
+ * Thrown by a write function when the watch did not confirm the write: no write result ([status] null), or a write the
+ * watch refused ([status] is its GATT status).
+ */
+class WriteNotConfirmed(message: String, val status: Int? = null) : Exception(message)
 
 /**
  * Read, change, write, read back. Used for every write to a watch setting, because the watch is the only
@@ -24,6 +27,7 @@ class WriteNotConfirmed(message: String) : Exception(message)
  * 4. attempt the write, wait [settle], read again, and compare with the expected frame using [matches]. A matching
  * read-back confirms the change even if the BLE write result was missing or failed. If the write was confirmed but
  * read-back gets no answer, the result is [SettingWriteResult.Written]; a different value is reported and never retried.
+ * A write the watch refused ([WriteNotConfirmed.status]) is [REFUSED] unless the read-back shows the new value.
  * No code here knows a layout.
  */
 class SafeSettingWrite(
@@ -31,6 +35,11 @@ class SafeSettingWrite(
     private val write: suspend (frame: ByteArray) -> Unit,
     private val settle: suspend () -> Unit = {},
 ) {
+    companion object {
+        /** The write failed with a GATT status (the watch refused it, for example in a state that takes no changes). */
+        const val REFUSED = "The watch refused the change. Nothing was changed."
+    }
+
     suspend fun update(
         code: Int,
         touched: Set<Int>,
@@ -61,11 +70,13 @@ class SafeSettingWrite(
             return SettingWriteResult.Failed("The change would alter other bytes. Nothing was changed.")
         }
         if (after.contentEquals(before)) return SettingWriteResult.Unchanged
+        var refused = false
         val writeConfirmed =
             try {
                 write(after)
                 true
             } catch (e: WriteNotConfirmed) {
+                refused = e.status != null
                 false
             }
         settle()
@@ -73,11 +84,15 @@ class SafeSettingWrite(
             readValue()
                 ?: return if (writeConfirmed) {
                     SettingWriteResult.Written
+                } else if (refused) {
+                    SettingWriteResult.Failed(REFUSED)
                 } else {
                     SettingWriteResult.Failed("The watch did not confirm the change. Check the setting on the watch.")
                 }
         return if (matches(back, expectedBack(before, after))) {
             SettingWriteResult.Done
+        } else if (refused) {
+            SettingWriteResult.Failed(REFUSED)
         } else if (!writeConfirmed) {
             SettingWriteResult.Failed("The watch did not confirm the change. Check the setting on the watch.")
         } else {
