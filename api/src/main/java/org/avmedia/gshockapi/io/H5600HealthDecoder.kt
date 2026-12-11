@@ -301,6 +301,21 @@ object H5600HealthDecoder {
         return null
     }
 
+    /**
+     * One line per attempt: the sections the watch announced, in its order with their lengths, those it did not confirm,
+     * and how the attempt ended: "LifeLog announced: 00/20 50/64; not confirmed: 50; stalled". Pure.
+     */
+    fun announcedLine(
+        announced: Map<Int, Int>,
+        confirmed: Set<Int>,
+        ending: String,
+    ): String {
+        val list = announced.entries.joinToString(" ") { (tag, length) -> "%02X/%d".format(tag, length) }.ifEmpty { "none" }
+        val open = announced.keys.filter { it !in confirmed }
+        val openPart = if (open.isEmpty()) "" else "; not confirmed: " + open.joinToString(" ") { "%02X".format(it) }
+        return "LifeLog announced: $list$openPart; $ending"
+    }
+
     /** The bulk notifications' payloads (prefix dropped), in arrival order. */
     private fun bulkPayload(notifications: List<ByteArray>): ByteArray {
         val payload = java.io.ByteArrayOutputStream()

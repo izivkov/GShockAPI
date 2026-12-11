@@ -302,6 +302,8 @@ object H5600HealthIO {
     ): AttemptOutcome {
         val transfer = Transfer(syncFor(peek), zone)
         synchronized(lock) { active = transfer }
+        // How the attempt ended once START went out, for the announced sections line.
+        var ending: String? = null
         try {
             Timber.i("H5600: LifeLog attempt start (peek=$peek, zone=$zone)")
             org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read starts (peek=$peek)")
@@ -338,6 +340,16 @@ object H5600HealthIO {
                     withTimeoutOrNull(OVERALL_TIMEOUT_MS.milliseconds) { transfer.finished.await() } != null
                 } finally {
                     watchdog.cancel()
+                }
+            ending =
+                when {
+                    transfer.lost -> "link lost"
+                    transfer.sync.refusedReason != null -> "refused"
+                    transfer.busy -> "watch busy"
+                    transfer.silent -> "not ready"
+                    transfer.stalled -> "stalled"
+                    !completed -> "timed out"
+                    else -> "done"
                 }
             if (transfer.lost) return AttemptOutcome(StepCounterData.unavailable(), restart = false, lost = true)
             transfer.sync.refusedReason?.let { return refused(it) }
@@ -390,6 +402,12 @@ object H5600HealthIO {
             }
             return AttemptOutcome(decoded, restart = false)
         } finally {
+            // Every attempt that sent START, also one that stalled or was not ready: which sections the watch announced.
+            ending?.let { how ->
+                val line = synchronized(lock) { H5600HealthDecoder.announcedLine(transfer.announcements.toMap(), transfer.confirmed.toSet(), how) }
+                Timber.i("H5600: %s", line)
+                org.avmedia.gshockapi.log.LibraryLog.log(org.avmedia.gshockapi.log.LibraryLog.Source.Health, line)
+            }
             setupWaiting = false
             synchronized(lock) { active = null }
             org.avmedia.gshockapi.casio.ConnectionSetup.onTransferEnded()

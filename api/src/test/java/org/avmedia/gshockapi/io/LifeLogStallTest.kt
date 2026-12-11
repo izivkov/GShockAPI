@@ -71,6 +71,8 @@ class LifeLogStallTest {
             assertTrue("the read says it stopped early", data.stoppedEarly)
             assertTrue(lines.toString(), lines.any { it.startsWith("LifeLog stall: ") && it.endsWith("1 blocks confirmed, 1 announced not confirmed") })
             assertTrue(lines.toString(), lines.contains("LifeLog read stopped early: steps 1234 from 1 confirmed blocks, the rest stays on the watch"))
+            // The sections the watch announced before it stopped: the open one is named.
+            assertTrue(lines.toString(), lines.contains("LifeLog announced: 00/20 50/64; not confirmed: 50; stalled"))
             assertTrue(H5600HealthIO.lastError.orEmpty(), H5600HealthIO.lastError.orEmpty().contains("stopped answering"))
             assertEquals("what was confirmed is not asked for again", 1, watch.starts.get())
             assertTrue("the read took $seconds s", seconds < 10.0)
@@ -86,6 +88,7 @@ class LifeLogStallTest {
             val lines = log.snapshot()
             assertNull(data.h5600)
             assertEquals("three attempts: $lines", 3, lines.count { it == "LifeLog attempt ended: no frame from the watch for 0 s (0 blocks confirmed before)" })
+            assertEquals("each attempt names what was announced: $lines", 3, lines.count { it == "LifeLog announced: 00/20; not confirmed: 00; stalled" })
             assertTrue(H5600HealthIO.lastError.orEmpty(), H5600HealthIO.lastError.orEmpty().contains("could not be read"))
             assertTrue("three stalled attempts took $seconds s", seconds < 30.0)
         }
