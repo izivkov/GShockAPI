@@ -109,17 +109,16 @@ object WaitForConnectionIO {
                     CachedIO.clearCache()
                     completeCurrentWait(WaitForConnectionIOFunctional.getSuccessResponse())
                 },
-                EventAction("ConnectionFailed") {
-                    completeCurrentWait(error = IllegalStateException("Failed to connect to watch"))
-                },
                 EventAction("ApiError") {
                     val message =
                         ProgressEvents.getPayload("ApiError")?.toString()
                             ?: "An error occurred while connecting to the watch"
                     completeCurrentWait(error = IllegalStateException(message))
                 },
-                EventAction("Disconnect") {
-                    completeCurrentWait(error = IllegalStateException("Watch disconnected before setup completed"))
+                // Only the end of the attempt now running ends the wait: the late end of an earlier link of the watch,
+                // or of an attempt already let go, does not.
+                EventAction(org.avmedia.gshockapi.ble.ConnectionEnds.ATTEMPT_ENDED) {
+                    completeCurrentWait(error = IllegalStateException("The connection ended before its setup completed"))
                 },
             )
         ProgressEvents.subscriber.runEventActions(this.javaClass.name, eventActions)

@@ -124,6 +124,9 @@ private class GShockManagerImpl(
     override var connectionState = ConnectionState.DISCONNECTED
     private lateinit var onConnected: OnConnectedType
 
+    /** What the end of this manager's connection reports: a drop of a link that was up, or the end of an attempt. */
+    private val ends = ConnectionEnds()
+
     init {
         connectionObserver = ConnectionEventHandler()
     }
@@ -226,6 +229,7 @@ private class GShockManagerImpl(
     }
 
     override fun release() {
+        ends.released()
         connectionState = ConnectionState.DISCONNECTING
 
         scope.cancel()
@@ -263,6 +267,7 @@ private class GShockManagerImpl(
     inner class ConnectionEventHandler : ConnectionObserver {
         override fun onDeviceConnecting(device: BluetoothDevice) {
             Timber.i("$device onDeviceConnecting")
+            ends.connecting()
             connectionState = ConnectionState.CONNECTING
         }
 
@@ -279,8 +284,14 @@ private class GShockManagerImpl(
             reason: Int,
         ) {
             Timber.w("$device onDeviceFailedToConnect, reason=$reason")
-            ProgressEvents.onNext("ConnectionFailed")
             connectionState = ConnectionState.DISCONNECTED
+            // An attempt the app let go already: its waiter has ended, and a new attempt may be waiting now.
+            if (!ends.failedEndsAttempt()) {
+                Timber.i("$device: failure of an attempt this app let go, not reported")
+                return
+            }
+            ProgressEvents.onNext("ConnectionFailed")
+            ProgressEvents.onNext(ConnectionEnds.ATTEMPT_ENDED, device)
         }
 
         @SuppressLint("MissingPermission")
@@ -296,6 +307,7 @@ private class GShockManagerImpl(
             val name = resolveDeviceName(device.name)
             onConnected(name, device.address)
 
+            ends.ready()
             connectionState = ConnectionState.CONNECTED
             ProgressEvents.onNext("DeviceName", name)
             ProgressEvents.onNext("DeviceAddress", device.address)
@@ -316,7 +328,15 @@ private class GShockManagerImpl(
             device: BluetoothDevice,
             reason: Int,
         ) {
-            ProgressEvents.onNext("Disconnect", device)
+            val end = ends.disconnected()
+            if (end.reportsDrop) {
+                ProgressEvents.onNext("Disconnect", device)
+            } else {
+                org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+                    "Connection to ${device.address} ended before it was up, after this app let it go: not a link drop",
+                )
+            }
+            if (end.endsAttempt) ProgressEvents.onNext(ConnectionEnds.ATTEMPT_ENDED, device)
             org.avmedia.gshockapi.casio.ConnectionSetup.onLinkLost()
             // A LifeLog read in progress ends with the link (it must not run its setup on the next one).
             org.avmedia.gshockapi.io.H5600HealthIO.onLinkLost()
