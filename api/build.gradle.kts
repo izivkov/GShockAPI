@@ -89,3 +89,16 @@ extensions.configure<DokkaExtension> {
         }
     }
 }
+
+tasks.withType<org.jetbrains.dokka.gradle.tasks.DokkaGenerateTask>().configureEach {
+    val markdownDocs = fileTree(file("$rootDir/docs")) {
+        include("*.md", "*.svg")
+    }.files.map { it.name to it.readText() }
+
+    doLast {
+        markdownDocs.forEach { (name, content) ->
+            file("$rootDir/docs/$name").writeText(content)
+        }
+        file("$rootDir/docs/.nojekyll").writeText("")
+    }
+}
