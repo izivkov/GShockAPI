@@ -23,11 +23,18 @@ data class H5600Write(
  * then echo each index announcement and finish, acknowledge each bulk fragment, and echo END.
  */
 class H5600LifeLogSync {
-    private enum class Phase { IDLE, POLLING, SETUP, SETUP_WAIT, TRANSFER, DONE }
+    private enum class Phase { IDLE, POLLING, REFUSED, SETUP, SETUP_WAIT, TRANSFER, DONE }
 
     private var phase = Phase.IDLE
     private var sentSecondSetupWrite = false
     private var sixEchoCount = 0
+
+    /**
+     * The reason byte of a poll answer that refuses the read (1: battery low, 2: too cold), null while not refused. A refused
+     * read sends nothing more.
+     */
+    var refusedReason: Int? = null
+        private set
 
     val isFinished: Boolean
         get() = phase == Phase.DONE
@@ -61,8 +68,13 @@ class H5600LifeLogSync {
                 if (data.contentEquals(READY)) {
                     phase = Phase.SETUP
                     listOf(convoy(SETUP_FIRST))
+                } else if (notReadyReason(data).let { it == REASON_BATTERY_LOW || it == REASON_TOO_COLD }) {
+                    refusedReason = notReadyReason(data)
+                    phase = Phase.REFUSED
+                    emptyList()
                 } else {
                     // busy: the official app waits about 3.5 s before polling again
+                    // (reason 4 while the watch finishes a time exchange, 7 in preparation)
                     listOf(poll(delayMs = BUSY_RETRY_MS))
                 }
 
@@ -97,7 +109,7 @@ class H5600LifeLogSync {
             Phase.TRANSFER ->
                 if (data.firstOrNull() == BULK_PREFIX) listOf(convoy(ACK_FRAGMENT)) else emptyList()
 
-            Phase.IDLE, Phase.DONE -> emptyList()
+            Phase.IDLE, Phase.REFUSED, Phase.DONE -> emptyList()
         }
 
     private fun onDrsp(data: ByteArray): List<H5600Write> {
@@ -126,6 +138,26 @@ class H5600LifeLogSync {
         val ECHO_REPLY_COMMANDS: Set<Int> = setOf(0x11, 0x3B, 0x3A, 0x2F, 0x13, 0x45)
 
         private const val BUSY_RETRY_MS = 1_000L
+
+        /** Poll answer reasons that end the read: the watch will not send its LifeLog now. */
+        const val REASON_BATTERY_LOW = 1
+        const val REASON_TOO_COLD = 2
+
+        /** Poll answer reason while the watch is busy, for example finishing a time exchange; it lasts until the link ends. */
+        const val REASON_BUSY = 4
+
+        /** The reason byte of a not-ready poll answer (`00 <state> <reason>`), or null for another frame. Pure. */
+        fun notReadyReason(data: ByteArray): Int? =
+            if (data.size >= 3 && data[0] == 0.toByte() && !data.contentEquals(READY)) data[2].toInt() and 0xFF else null
+
+        /** What a reason byte of a poll answer means. Pure. */
+        fun reasonText(reason: Int): String =
+            when (reason) {
+                REASON_BATTERY_LOW -> "battery low"
+                REASON_TOO_COLD -> "too cold"
+                7 -> "in preparation"
+                else -> "busy"
+            }
         private const val NINE_BYTES = 9
         private const val BULK_PREFIX: Byte = 0x05
 
@@ -160,5 +192,21 @@ class H5600LifeLogSync {
 
         private fun ByteArray.startsWith(vararg prefix: Int): Boolean =
             size >= prefix.size && prefix.indices.all { this[it] == prefix[it].toByte() }
+    }
+}
+
+/**
+ * The not-ready poll answers of one read: each reason byte is logged once per read (the watch can repeat an answer about
+ * every 60 ms). Pure.
+ */
+class NotReadyAnswers {
+    private val seen = mutableSetOf<Int>()
+
+    /** The log line for [data], or null when it is no not-ready answer or its reason was logged in this read. */
+    fun line(data: ByteArray): String? {
+        val reason = H5600LifeLogSync.notReadyReason(data) ?: return null
+        if (!seen.add(reason)) return null
+        val hex = data.joinToString(" ") { "%02x".format(it.toInt() and 0xFF) }
+        return "LifeLog poll: not ready, answer $hex (reason $reason: ${H5600LifeLogSync.reasonText(reason)})"
     }
 }

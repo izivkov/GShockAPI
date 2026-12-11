@@ -58,6 +58,12 @@ object H5600HealthIO {
      */
     @Volatile internal var stallAfterBlockMs = 10_000L
 
+    /**
+     * A watch whose poll answers are all busy with reason 4 from the first one is left alone after this long: it stays busy
+     * until its link ends, so polling on only costs the 60 s of [readyWaitMs] and three attempts.
+     */
+    @Volatile internal var busyGiveUpMs = 8_000L
+
     /** What a read on a set-up link asks before START: the step goal and the watch condition, both used by the decoder. */
     internal val QUICK_SETUP_COMMANDS: List<Int> = listOf(STEP_GOAL_COMMAND, WATCH_CONDITION_COMMAND)
     private const val MAX_TRANSFER_ATTEMPTS = 3
@@ -86,6 +92,9 @@ object H5600HealthIO {
         @Volatile var stalled = false
 
         @Volatile var stallLimitMs = 0L
+
+        /** The watch answered every poll busy with reason 4: the read is left for its next link. */
+        @Volatile var busy = false
 
         /** The link dropped during this attempt. */
         @Volatile var lost = false
@@ -132,6 +141,9 @@ object H5600HealthIO {
     fun onStatus(hex: String) = onNotification(H5600Channel.STATUS, hex)
 
     private var requestRunning = false
+
+    /** The not-ready poll answers of the running read, each reason logged once. */
+    private var notReady = NotReadyAnswers()
 
     /** When the running request started, for the read time in the app log. */
     @Volatile private var requestStartedMs = 0L
@@ -186,6 +198,7 @@ object H5600HealthIO {
         }
         lastError = null
         workoutsTried = false
+        synchronized(lock) { notReady = NotReadyAnswers() }
         requestStartedMs = System.currentTimeMillis()
         var locked = false
         try {
@@ -309,9 +322,10 @@ object H5600HealthIO {
                     watchdog.cancel()
                 }
             if (transfer.lost) return AttemptOutcome(StepCounterData.unavailable(), restart = false, lost = true)
-            if (transfer.silent) {
-                return AttemptOutcome(StepCounterData.unavailable(), restart = true)
-            }
+            transfer.sync.refusedReason?.let { return refused(it) }
+            if (transfer.busy) return busyUntilNextLink()
+            // Not ready within the wait: a further attempt in the same read was not ready either.
+            if (transfer.silent) return notReadyInTime()
             // A stall or the time limit: only the confirmed blocks are kept, the rest stays on the watch.
             if (transfer.stalled || !completed) return afterStall(transfer, stepGoal)
 
@@ -365,6 +379,34 @@ object H5600HealthIO {
             transfer.setupReplies.close()
             Timber.i("H5600: attempt end")
         }
+    }
+
+    /** The watch answered busy (reason 4) from the first poll: the read ends now and is for its next link. */
+    private fun busyUntilNextLink(): AttemptOutcome {
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read: the watch is busy (reason 4); read at the next link")
+        lastError = "The watch is busy. The LifeLog is read at the next connection."
+        return AttemptOutcome(StepCounterData.unavailable().copy(atNextLink = StepCounterData.NEXT_LINK_BUSY), restart = false)
+    }
+
+    /** The watch refused the read in a poll answer (battery low, too cold): it ends now, without a further attempt. */
+    private fun refused(reason: Int): AttemptOutcome {
+        val why =
+            when (reason) {
+                H5600LifeLogSync.REASON_BATTERY_LOW -> "the watch battery is too low for the LifeLog read"
+                else -> "the watch is too cold for the LifeLog read"
+            }
+        Timber.w("H5600: %s (reason %d)", why, reason)
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read ended: $why (reason $reason)")
+        lastError = "The LifeLog read ended: $why."
+        return AttemptOutcome(StepCounterData.unavailable(), restart = false)
+    }
+
+    /** The watch was not ready within [readyWaitMs]: the read ends, no further attempt. */
+    private fun notReadyInTime(): AttemptOutcome {
+        val why = "the watch was not ready in ${readyWaitMs / 1000} s"
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read ended: $why, no further attempt in this read")
+        lastError = "The LifeLog read ended: $why. Open the Health screen to try again."
+        return AttemptOutcome(StepCounterData.unavailable(), restart = false)
     }
 
     /**
@@ -463,12 +505,21 @@ object H5600HealthIO {
     private suspend fun keepPolling(transfer: Transfer) {
         val started = System.currentTimeMillis()
         var notReady = 0
+        // Every answer so far busy with reason 4 (null: none yet).
+        var onlyBusy: Boolean? = null
         while (!transfer.finished.isCompleted) {
             val reply = withTimeoutOrNull(POLL_REPLY_TIMEOUT_MS.milliseconds) { transfer.convoyReplies.receive() }
             if (!synchronized(lock) { transfer.sync.isPolling }) break
             notReady++
+            if (reply != null) onlyBusy = onlyBusy != false && H5600LifeLogSync.notReadyReason(reply) == H5600LifeLogSync.REASON_BUSY
+            if (onlyBusy == true && System.currentTimeMillis() - started > busyGiveUpMs) {
+                Timber.i("H5600: watch busy (reason 4) since the first poll, $notReady polls; the read waits for the next link")
+                transfer.busy = true
+                transfer.finished.complete(Unit)
+                break
+            }
             if (System.currentTimeMillis() - started > readyWaitMs) {
-                Timber.w("H5600: watch not ready after ${readyWaitMs / 1000} s ($notReady polls); restarting the attempt")
+                Timber.w("H5600: watch not ready after ${readyWaitMs / 1000} s ($notReady polls); the read ends")
                 transfer.silent = true
                 transfer.finished.complete(Unit)
                 break
@@ -543,6 +594,7 @@ object H5600HealthIO {
                 when (channel) {
                     H5600Channel.CONVOY -> {
                         transfer.convoyReplies.trySend(bytes)
+                        if (transfer.sync.isPolling) notReady.line(bytes)?.let { org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(it) }
                         transfer.notifications += bytes
                         transfer.bulkCount++
                         if (bytes.firstOrNull() != BULK_PREFIX_BYTE || transfer.bulkCount % BULK_LOG_EVERY == 0) {
@@ -573,7 +625,8 @@ object H5600HealthIO {
                 // While polling, the watchdog owns the poll timing. The busy re-polls scheduled by
                 // the sync would duplicate it, so they are dropped here.
                 val pending = if (transfer.sync.isPolling) next.filter { it.delayMs == 0L } else next
-                pending to transfer.sync.isFinished // capture isFinished; complete() moves below
+                // A refused read (battery low, too cold) ends at once.
+                pending to (transfer.sync.isFinished || transfer.sync.refusedReason != null) // complete() moves below
             }
         scope.launch {
             // Send all echo writes FIRST (e.g. the END echo for 04 2e), then signal
