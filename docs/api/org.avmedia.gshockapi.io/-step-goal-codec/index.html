@@ -107,7 +107,7 @@
   <div class="breadcrumbs"><a href="../../../index.html">api</a><span class="delimiter">/</span><a href="../index.html">org.avmedia.gshockapi.io</a><span class="delimiter">/</span><span class="current">StepGoalCodec</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Step</span><wbr></wbr><span>Goal</span><wbr></wbr><span><span>Codec</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="index.html">StepGoalCodec</a></div><p class="paragraph">Step goal (0x43): index 0 to 2 are the daily steps, three bytes, low byte first. Other bytes are never touched.</p></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="index.html">StepGoalCodec</a></div><p class="paragraph">Step goal (0x43): index 0 to 2 are the daily steps, three bytes, low byte first. Index 5 to 7 are the monthly running distance goal in tenths of a kilometre, low byte first (checked on a GBX-H5600: 50 km written as F4 01 00 and kept). Other bytes are never touched.</p></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
@@ -144,6 +144,21 @@
               </div>
             </div>
           </div>
+<a data-name="-1121468080%2FProperties%2F1788699184" anchor-label="MAX_RUN_DISTANCE" id="-1121468080%2FProperties%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-m-a-x_-r-u-n_-d-i-s-t-a-n-c-e.html"><span>MAX_</span><wbr></wbr><span>RUN_</span><wbr></wbr><span>DISTANCE</span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1121468080%2FProperties%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">const </span><span class="token keyword">val </span><a href="-m-a-x_-r-u-n_-d-i-s-t-a-n-c-e.html">MAX_RUN_DISTANCE</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="-795178662%2FProperties%2F1788699184" anchor-label="MAX_STEPS" id="-795178662%2FProperties%2F1788699184" data-filterable-set=":api/release"></a>
           <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
             <div class="main-subrow keyValue ">
@@ -174,11 +189,41 @@
               </div>
             </div>
           </div>
+<a data-name="-729272513%2FProperties%2F1788699184" anchor-label="RUN_DISTANCE_BYTES" id="-729272513%2FProperties%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-r-u-n_-d-i-s-t-a-n-c-e_-b-y-t-e-s.html"><span>RUN_</span><wbr></wbr><span>DISTANCE_</span><wbr></wbr><span>BYTES</span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-729272513%2FProperties%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">val </span><a href="-r-u-n_-d-i-s-t-a-n-c-e_-b-y-t-e-s.html">RUN_DISTANCE_BYTES</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-set/index.html">Set</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">&gt;</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="-1465809041%2FFunctions%2F1788699184" anchor-label="parse" id="-1465809041%2FFunctions%2F1788699184" data-filterable-set=":api/release"></a>
+        <div class="table"><a data-name="2118671773%2FFunctions%2F1788699184" anchor-label="monthlyRunDistance" id="2118671773%2FFunctions%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="monthly-run-distance.html"><span>monthly</span><wbr></wbr><span>Run</span><wbr></wbr><span><span>Distance</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2118671773%2FFunctions%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="monthly-run-distance.html"><span class="token function">monthlyRunDistance</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">frame<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">The monthly running distance goal in tenths of a kilometre (0 is no goal); null for a frame without it.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1465809041%2FFunctions%2F1788699184" anchor-label="parse" id="-1465809041%2FFunctions%2F1788699184" data-filterable-set=":api/release"></a>
           <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
@@ -189,6 +234,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="parse.html"><span class="token function">parse</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">frame<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="515682182%2FFunctions%2F1788699184" anchor-label="withMonthlyRunDistance" id="515682182%2FFunctions%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="with-monthly-run-distance.html"><span>with</span><wbr></wbr><span>Monthly</span><wbr></wbr><span>Run</span><wbr></wbr><span><span>Distance</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="515682182%2FFunctions%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="with-monthly-run-distance.html"><span class="token function">withMonthlyRunDistance</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">frame<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a><span class="token punctuation">, </span></span><span class="parameter ">tenthsKm<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Sets the monthly running distance goal in tenths of a kilometre, 0 to <a href="-m-a-x_-r-u-n_-d-i-s-t-a-n-c-e.html">MAX_RUN_DISTANCE</a>; the step goal stays.</p></div></div></div>
                 </div>
               </div>
             </div>

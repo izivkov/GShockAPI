@@ -123,7 +123,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-activity-face-codec/index.html">ActivityFaceCodec</a></div><div class="brief "><p class="paragraph">Activity screens (0x4E + activity): index 0 the activity, then per screen three items (main, sub 1, sub 2). Read only.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-activity-face-codec/index.html">ActivityFaceCodec</a></div><div class="brief "><p class="paragraph">Items of the measurement screens 1 to 3 of one activity (0x4E + activity): <code class="lang-kotlin">4E &lt;activity&gt; M1 S1a S1b M2 S2a S2b M3 S3a S3b</code>, 11 bytes. Per screen three areas: main (<a href="-activity-face-codec/-m-a-i-n.html">MAIN</a>), sub 1 (<a href="-activity-face-codec/-s-u-b1.html">SUB1</a>), sub 2 (<a href="-activity-face-codec/-s-u-b2.html">SUB2</a>); the item of screen s (0 to 2) and area a is at frame byte 2 + 3 * s + a. Read request <code class="lang-kotlin">4E &lt;activity&gt;</code>. Written whole as read with only the item bytes changed (<a href="-activity-face-codec/-b-y-t-e-s.html">BYTES</a>). The DW-H5600 and GBX-H5600 show two areas: sub 2 is always 00 there and is sent back as read. Checked on a GBX-H5600: an item written on running screen 1 is kept (read back).</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -184,6 +184,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-activity-names/index.html">ActivityNames</a></div><div class="brief "><p class="paragraph">Activity codes of the settings (not the codes of the workout log).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-577671291%2FClasslikes%2F1788699184" anchor-label="ActivityScreenListCodec" id="-577671291%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-activity-screen-list-codec/index.html"><span>Activity</span><wbr></wbr><span>Screen</span><wbr></wbr><span>List</span><wbr></wbr><span><span>Codec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-577671291%2FClasslikes%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-activity-screen-list-codec/index.html">ActivityScreenListCodec</a></div><div class="brief "><p class="paragraph">The screens of one activity in the order the watch shows them during a workout (0x58 + activity): <code class="lang-kotlin">58 &lt;activity&gt; w0 ... w8</code>, nine slots, the used ones first, then 00. Read request <code class="lang-kotlin">58 &lt;activity&gt;</code>. Written whole as read with only the slots changed (<a href="-activity-screen-list-codec/-b-y-t-e-s.html">BYTES</a>); bytes after the slots stay. Slot 0 is fixed: <a href="-activity-screen-list-codec/-i-n-t-e-r-v-a-l_-t-i-m-e-r.html">INTERVAL_TIMER</a> for the interval timer, else measurement screen 1. The DW-H5600 and GBX-H5600 show at most <a href="-activity-screen-list-codec/-m-a-x_-u-s-e-d.html">MAX_USED</a> screens (their manual). Checked on a GBX-H5600: screens added, removed and moved on running are kept (read back).</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -303,7 +318,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-basic-health-fields-codec/index.html">BasicHealthFieldsCodec</a></div><div class="brief "><p class="paragraph">Fields of the basic settings (0x13) that the health settings screen uses: index 11 bit 0 length unit (0 km, 1 miles), bit 1 step reminder; index 12, 13 night window start hour and minute, index 14, 15 end hour and minute.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-basic-health-fields-codec/index.html">BasicHealthFieldsCodec</a></div><div class="brief "><p class="paragraph">Fields of the basic settings (0x13) that the health settings screen uses: index 11 bit 0 length unit (0 km, 1 miles), bit 1 step reminder, bit 6 wear detection (the back of the watch senses when it is worn; checked on a GBX-H5600: set and cleared, read back and kept); index 12, 13 night window start hour and minute, index 14, 15 end hour and minute.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -349,6 +364,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://developer.android.com/reference/kotlin/androidx/annotation/RequiresApi.html"><span class="token annotation builtin">RequiresApi</span></a><span class="token punctuation">(</span><span>value<span class="token operator"> = </span><span class="breakable-word"><span class="token constant">26</span></span></span><wbr></wbr><span class="token punctuation">)</span></div></div><span class="token keyword">object </span><a href="-button-pressed-i-o-functional/index.html">ButtonPressedIOFunctional</a></div><div class="brief "><p class="paragraph">Pure functional core for button press detection.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1421551296%2FClasslikes%2F1788699184" anchor-label="CountdownTimerCodec" id="1421551296%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-countdown-timer-codec/index.html"><span>Countdown</span><wbr></wbr><span>Timer</span><wbr></wbr><span><span>Codec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1421551296%2FClasslikes%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-countdown-timer-codec/index.html">CountdownTimerCodec</a></div><div class="brief "><p class="paragraph">DW-H5600 family timer frame (0x18): index 0 to 2 are hours, minutes and seconds of the countdown timer's start time, index 4 the breathing exercise length in minutes. The watch sets the timer in 1 second steps up to 60 minutes; the hours byte is written 0. Every other byte stays as read, so a timer change keeps the breathing length (a fresh 0x18 frame would set it to 0). Checked on a GBX-H5600: 10'00&quot;, 10'30&quot;, 3'00&quot;, 0'10&quot; and 56'10&quot; written and kept, and the breathing length 3 and 4 written and kept.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -623,6 +653,21 @@
               </div>
             </div>
           </div>
+<a data-name="-1164836047%2FClasslikes%2F1788699184" anchor-label="H5600Version" id="-1164836047%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-h5600-version/index.html"><span><span>H5600Version</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1164836047%2FClasslikes%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-h5600-version/index.html">H5600Version</a></div><div class="brief "><p class="paragraph">The version answer (0x20) of the DW-H5600 family: value index 3 is the main software version. It equals the version of the main processor file the vendor's update server holds for the model (0x12, shown as 18, on a GBX-H5600). The other bytes are not decoded here.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="983668710%2FClasslikes%2F1788699184" anchor-label="H5600WorkoutIO" id="983668710%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
           <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
             <div class="main-subrow keyValue ">
@@ -768,7 +813,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-light-settings-codec/index.html">LightSettingsCodec</a></div><div class="brief "><p class="paragraph">The light fields of the basic settings (0x13): index 0 bit 2 auto light, set means off (the polarity of <a href="-settings-i-o/index.html">SettingsIO</a>, unconfirmed for the DW-H5600 family); index 1 low nibble the light duration, 0 short, 1 long (the two values <a href="-settings-i-o/index.html">SettingsIO</a> knows; any other value is not understood and never written). The other bits of both bytes and every other byte stay as they are.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-light-settings-codec/index.html">LightSettingsCodec</a></div><div class="brief "><p class="paragraph">The light fields of the basic settings (0x13): index 0 bit 2 auto light, set means off (the polarity of <a href="-settings-i-o/index.html">SettingsIO</a>, checked on a GBX-H5600); index 1 low nibble the light duration, 0 short, 1 long (the two values <a href="-settings-i-o/index.html">SettingsIO</a> knows; any other value is not understood and never written). The other bits of both bytes and every other byte stay as they are.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -843,7 +888,22 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-profile-codec/index.html">ProfileCodec</a></div><div class="brief "><p class="paragraph">Profile (0x45), value indices 1 to 8 bit-inverted on the wire (see <a href="-profile-codec/flip.html">flip</a>): index 0 flags (bit 0 sex field, bit 2 imperial length, bit 3 weight not kg, bit 4 energy not kcal), index 1, 2 height and 3, 4 weight (BCD, lowest pair first), 5, 6 birth year (BCD, full year), 7 month, 8 day. The pair order is still checked against a plausible height (low pair first is tried first). When nothing is plausible the profile is &quot;not recognised&quot; and never written. Height, weight and the birth date are writable; bit 0 of the flags is 0 male, 1 female (confirmed). Height (whole cm), weight (whole kg) and birth date are confirmed on a real watch.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-profile-codec/index.html">ProfileCodec</a></div><div class="brief "><p class="paragraph">Profile (0x45), value indices 1 to 8 bit-inverted on the wire (see <a href="-profile-codec/flip.html">flip</a>): index 0 flags (bit 0 sex field, bit 1 wrist, bit 2 imperial length, bit 3 weight not kg, bit 4 energy not kcal), index 1, 2 height and 3, 4 weight (BCD, lowest pair first), 5, 6 birth year (BCD, full year), 7 month, 8 day. The pair order is still checked against a plausible height (low pair first is tried first). When nothing is plausible the profile is &quot;not recognised&quot; and never written. Height, weight and the birth date are writable; bit 0 of the flags is 0 male, 1 female (confirmed). Height (whole cm), weight (whole kg) and birth date are confirmed on a real watch.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="414498253%2FClasslikes%2F1788699184" anchor-label="ProgramTimerCodec" id="414498253%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-program-timer-codec/index.html"><span>Program</span><wbr></wbr><span>Timer</span><wbr></wbr><span><span>Codec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="414498253%2FClasslikes%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-program-timer-codec/index.html">ProgramTimerCodec</a></div><div class="brief "><p class="paragraph">Program timer (0x2A), the interval timer's own settings. Read with the bare code; the answer is 17 bytes: <code class="lang-kotlin">2A &lt;repeat&gt; &lt;timer 1&gt; ... &lt;timer 5&gt;</code>, each timer 3 bytes: seconds (BCD), minutes (BCD) and a third byte that a change never touches. The repeat byte is a plain number (10 is 0x0A). A write is the whole frame as read, with only the changed bytes. Checked on a GBX-H5600: <code class="lang-kotlin">2A 01 00 10 00 ...</code> is repeat 1, timer 1 10'00&quot; as the watch shows it; 30'00&quot; written as <code class="lang-kotlin">00 30</code> was kept, and a minutes byte that is not BCD (0x1E) came back corrected (0x24), so only BCD is written.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -889,6 +949,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://developer.android.com/reference/kotlin/androidx/annotation/RequiresApi.html"><span class="token annotation builtin">RequiresApi</span></a><span class="token punctuation">(</span><span>value<span class="token operator"> = </span><span class="breakable-word"><span class="token constant">26</span></span></span><wbr></wbr><span class="token punctuation">)</span></div></div><span class="token keyword">object </span><a href="-run-actions-i-o-functional/index.html">RunActionsIOFunctional</a></div><div class="brief "><p class="paragraph">Pure functional core for run actions processing.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1313049660%2FClasslikes%2F1788699184" anchor-label="RunLocationFrames" id="1313049660%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-run-location-frames/index.html"><span>Run</span><wbr></wbr><span>Location</span><wbr></wbr><span><span>Frames</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1313049660%2FClasslikes%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-run-location-frames/index.html">RunLocationFrames</a></div><div class="brief "><p class="paragraph">The phone's distance during a watch workout (0x48 on the all-features characteristic): a DW-H5600 family watch, which has no GPS, asks for it when a workout with &quot;use the phone's location&quot; (<a href="-run-measurement-codec/with-phone-location.html">RunMeasurementCodec.withPhoneLocation</a>) starts.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1038,7 +1113,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-step-goal-codec/index.html">StepGoalCodec</a></div><div class="brief "><p class="paragraph">Step goal (0x43): index 0 to 2 are the daily steps, three bytes, low byte first. Other bytes are never touched.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-step-goal-codec/index.html">StepGoalCodec</a></div><div class="brief "><p class="paragraph">Step goal (0x43): index 0 to 2 are the daily steps, three bytes, low byte first. Index 5 to 7 are the monthly running distance goal in tenths of a kilometre, low byte first (checked on a GBX-H5600: 50 km written as F4 01 00 and kept). Other bytes are never touched.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1343,6 +1418,21 @@
               </div>
             </div>
           </div>
+<a data-name="1382445210%2FClasslikes%2F1788699184" anchor-label="TimerNameCodec" id="1382445210%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-timer-name-codec/index.html"><span>Timer</span><wbr></wbr><span>Name</span><wbr></wbr><span><span>Codec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1382445210%2FClasslikes%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-timer-name-codec/index.html">TimerNameCodec</a></div><div class="brief "><p class="paragraph">Timer name (0x44): the name of each of the interval timer's five timers (<a href="-program-timer-codec/index.html">ProgramTimerCodec</a>). Read with the timer's number (<code class="lang-kotlin">44 01</code> to <code class="lang-kotlin">44 05</code>); the answer is <code class="lang-kotlin">44 &lt;n&gt; &lt;name&gt;</code>: the name in ASCII, filled with 00 to the end of the frame (20 bytes on a GBX-H5600). The watch's own names are WORKOUT_1 to WORKOUT_5, as read from a GBX-H5600.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="-452699444%2FClasslikes%2F1788699184" anchor-label="TrainingAlertCodec" id="-452699444%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
           <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
             <div class="main-subrow keyValue ">
@@ -1474,6 +1564,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-watch-face-codec/index.html">WatchFaceCodec</a></div><div class="brief "><p class="paragraph">The watch face setting (request 0x51), as a frame: the code byte, then value index 0 = selected face, index 1 to 4 = the four items of the user custom face (one item code each). Frame byte = index + 1.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="659524237%2FClasslikes%2F1788699184" anchor-label="WatchModesCodec" id="659524237%2FClasslikes%2F1788699184" data-filterable-set=":api/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":api/release" data-filterable-set=":api/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-watch-modes-codec/index.html"><span>Watch</span><wbr></wbr><span>Modes</span><wbr></wbr><span><span>Codec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="659524237%2FClasslikes%2F1788699184"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-watch-modes-codec/index.html">WatchModesCodec</a></div><div class="brief "><p class="paragraph">DW-H5600 family watch mode list (0x52): the functions the mode button steps through, in that order. 19 slots after the code byte, one function code each, the used ones first, then 00 to the end; no count, no flags. The whole frame is written at once: a function left out is hidden on the watch and the ones after it move up. Which functions a model has is not in the frame, so offer only codes the watch itself has sent. Time and date (01) is always first.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1638,7 +1743,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-workout-read-trigger/index.html">WorkoutReadTrigger</a></div><div class="brief "><p class="paragraph">When a LifeLog read is followed by a workout download. The watch flags waiting workouts in <code class="lang-kotlin">0x28</code> (step 8 of the setup; the flag itself is not yet seen on the watch), so a read also looks once an hour without the flag. The download skips workouts already fetched, so looking costs one group header read. Pure.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":api/release"><div class="symbol monospace"><span class="token keyword">object </span><a href="-workout-read-trigger/index.html">WorkoutReadTrigger</a></div><div class="brief "><p class="paragraph">When a LifeLog read is followed by a workout download. The watch flags waiting workouts in <code class="lang-kotlin">0x28</code> (step 8 of the setup; seen on a GBX-H5600: index 6 is 1 after a workout until it is read), and a read also looks once an hour without the flag. The download skips workouts already fetched, so looking costs one group header read. Pure.</p></div></div></div>
                 </div>
               </div>
             </div>
