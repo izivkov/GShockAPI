@@ -1,4 +1,5 @@
 import org.jetbrains.dokka.gradle.DokkaExtension
+import java.time.Duration
 
 plugins {
     id("com.android.library")
@@ -45,6 +46,10 @@ android {
     }
     testOptions {
         targetSdk = 36
+        unitTests.all {
+            // A hang fails the build instead of holding it: the whole unit test task gets 20 minutes.
+            it.timeout.set(Duration.ofMinutes(20))
+        }
     }
 }
 
