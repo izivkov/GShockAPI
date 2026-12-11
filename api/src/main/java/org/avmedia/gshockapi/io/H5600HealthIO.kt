@@ -46,6 +46,18 @@ object H5600HealthIO {
     /** How long an attempt waits for the watch to report ready after START (observed: 6 to 50 s). */
     @Volatile internal var readyWaitMs = 60_000L
 
+    /**
+     * Once the watch reported ready, no frame from it for this long ends the attempt (before: only the attempt's
+     * [OVERALL_TIMEOUT_MS]). Holds until the first block is confirmed; [stallAfterBlockMs] after it.
+     */
+    @Volatile internal var stallMs = 20_000L
+
+    /**
+     * The stall limit once a block of the attempt was confirmed: the gaps between blocks of a good read are 1 to 2 s.
+     * Never longer than [stallMs].
+     */
+    @Volatile internal var stallAfterBlockMs = 10_000L
+
     /** What a read on a set-up link asks before START: the step goal and the watch condition, both used by the decoder. */
     internal val QUICK_SETUP_COMMANDS: List<Int> = listOf(STEP_GOAL_COMMAND, WATCH_CONDITION_COMMAND)
     private const val MAX_TRANSFER_ATTEMPTS = 3
@@ -57,11 +69,23 @@ object H5600HealthIO {
         val notifications = mutableListOf<ByteArray>()
         val announcements = mutableMapOf<Int, Int>()
         val setupReplies = Channel<ByteArray>(Channel.UNLIMITED)
-        val convoyReplies = Channel<Unit>(Channel.UNLIMITED)
+        val convoyReplies = Channel<ByteArray>(Channel.UNLIMITED)
         val finished = CompletableDeferred<Unit>()
         var watchCondition: ByteArray? = null
         var bulkCount = 0
         var silent = false
+
+        /** The blocks the watch ended (`07 2E <index>`, echoed: confirmed), and how many CONVOY notifications came up to the last one. */
+        val confirmed = linkedSetOf<Int>()
+        var confirmedNotifications = 0
+
+        /** When the watch's last frame came (any channel). */
+        @Volatile var lastFrameMs = 0L
+
+        /** No frame for the stall limit ([stallLimitMs]): the attempt ended. */
+        @Volatile var stalled = false
+
+        @Volatile var stallLimitMs = 0L
 
         /** The link dropped during this attempt. */
         @Volatile var lost = false
@@ -271,8 +295,13 @@ object H5600HealthIO {
                 send(write)
             }
 
-            // Re-polls while the watch is silent, and gives up on this attempt after a few silent polls.
-            val watchdog = scope.launch { keepPolling(transfer) }
+            // Re-polls while the watch is silent, and gives up on this attempt after a few silent polls; then watches the
+            // stream for a stall.
+            val watchdog =
+                scope.launch {
+                    keepPolling(transfer)
+                    watchStall(transfer)
+                }
             val completed =
                 try {
                     withTimeoutOrNull(OVERALL_TIMEOUT_MS.milliseconds) { transfer.finished.await() } != null
@@ -283,9 +312,8 @@ object H5600HealthIO {
             if (transfer.silent) {
                 return AttemptOutcome(StepCounterData.unavailable(), restart = true)
             }
-            if (!completed) {
-                lastError = "The sync did not finish. Open the Health screen to try again."
-            }
+            // A stall or the time limit: only the confirmed blocks are kept, the rest stays on the watch.
+            if (transfer.stalled || !completed) return afterStall(transfer, stepGoal)
 
             val snapshot = synchronized(lock) { transfer.notifications.toList() to transfer.announcements.toMap() }
             Timber.i(
@@ -337,6 +365,92 @@ object H5600HealthIO {
             transfer.setupReplies.close()
             Timber.i("H5600: attempt end")
         }
+    }
+
+    /**
+     * After the watch reported ready: ends the attempt when no frame came for [stallMs], [stallAfterBlockMs] once a block
+     * was confirmed.
+     */
+    private suspend fun watchStall(transfer: Transfer) {
+        transfer.lastFrameMs = System.currentTimeMillis()
+        while (!transfer.finished.isCompleted) {
+            val quiet = System.currentTimeMillis() - transfer.lastFrameMs
+            var line: String? = null
+            var waitMs = 0L
+            synchronized(lock) {
+                val limit = if (transfer.confirmed.isEmpty()) stallMs else minOf(stallMs, stallAfterBlockMs)
+                if (quiet <= limit) {
+                    // The next check lands just past the limit.
+                    waitMs = (limit - quiet + 5).coerceIn(10L, 1_000L)
+                } else {
+                    transfer.stallLimitMs = limit
+                    line = stallLine(quiet, limit, transfer.confirmed.size, transfer.announcements.keys.count { it !in transfer.confirmed })
+                }
+            }
+            val stallLine = line
+            if (stallLine == null) {
+                delay(waitMs.milliseconds)
+                continue
+            }
+            Timber.w("H5600: %s", stallLine)
+            org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(stallLine)
+            transfer.stalled = true
+            transfer.finished.complete(Unit)
+            break
+        }
+    }
+
+    /** The log line at a stall: how long the watch was quiet, the limit, and how far the stream got. Pure. */
+    internal fun stallLine(
+        quietMs: Long,
+        limitMs: Long,
+        confirmed: Int,
+        notConfirmed: Int,
+    ): String =
+        "LifeLog stall: no frame from the watch for %.1f s (limit %d s); %d blocks confirmed, %d announced not confirmed".format(
+            java.util.Locale.ROOT,
+            quietMs / 1000.0,
+            limitMs / 1000,
+            confirmed,
+            notConfirmed,
+        )
+
+    /**
+     * The end of an attempt the watch stopped answering ([Transfer.stalled]) or that ran out of time. The blocks it had
+     * confirmed are decoded and kept (the watch does not send them again); the open block was not confirmed, so it is still
+     * on the watch for the next read. Nothing confirmed: the attempt is tried again.
+     */
+    private fun afterStall(
+        transfer: Transfer,
+        stepGoal: Int?,
+    ): AttemptOutcome {
+        val (notifications, announced, blocks) =
+            synchronized(lock) {
+                Triple(
+                    transfer.notifications.take(transfer.confirmedNotifications),
+                    LinkedHashMap(transfer.announcements.filterKeys { it in transfer.confirmed }),
+                    transfer.confirmed.size,
+                )
+            }
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+            if (transfer.stalled) {
+                "LifeLog attempt ended: no frame from the watch for ${transfer.stallLimitMs / 1000} s ($blocks blocks confirmed before)"
+            } else {
+                "LifeLog attempt ended: its ${OVERALL_TIMEOUT_MS / 1000} s ran out ($blocks blocks confirmed before)"
+            },
+        )
+        val kept =
+            if (blocks == 0) {
+                null
+            } else {
+                H5600HealthDecoder.decode(notifications, announced, transfer.zone, stepGoal, transfer.watchCondition)
+            }
+        if (kept == null) return AttemptOutcome(StepCounterData.unavailable(), restart = true)
+        lastError = "The watch stopped answering during the LifeLog read. What it had sent is kept; the rest is read at the next read."
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+            "LifeLog read stopped early: steps ${kept.currentDaySteps} from $blocks confirmed blocks, the rest stays on the watch",
+        )
+        return AttemptOutcome(kept.copy(stoppedEarly = true), restart = false)
     }
 
     /**
@@ -425,9 +539,10 @@ object H5600HealthIO {
         val bytes = bytesOf(hex)
         val (writes, nowDone) =
             synchronized(lock) {
+                transfer.lastFrameMs = System.currentTimeMillis()
                 when (channel) {
                     H5600Channel.CONVOY -> {
-                        transfer.convoyReplies.trySend(Unit)
+                        transfer.convoyReplies.trySend(bytes)
                         transfer.notifications += bytes
                         transfer.bulkCount++
                         if (bytes.firstOrNull() != BULK_PREFIX_BYTE || transfer.bulkCount % BULK_LOG_EVERY == 0) {
@@ -440,6 +555,11 @@ object H5600HealthIO {
                         announcement(bytes)?.let { (index, length) ->
                             transfer.announcements[index] = length
                             Timber.i("H5600: announced index 0x${index.toString(16)} length $length")
+                        }
+                        // The watch ended a block; the echo confirms it, and the watch does not send it again.
+                        if (bytes.size >= 3 && bytes[0] == 0x07.toByte() && bytes[1] == 0x2E.toByte() && transfer.sync.isTransferring) {
+                            transfer.confirmed += bytes[2].toInt() and 0xFF
+                            transfer.confirmedNotifications = transfer.notifications.size
                         }
                     }
 

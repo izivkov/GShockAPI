@@ -36,6 +36,10 @@ class H5600LifeLogSync {
     val isPolling: Boolean
         get() = phase == Phase.POLLING
 
+    /** True from the second START until the watch's END: the data blocks come now. */
+    val isTransferring: Boolean
+        get() = phase == Phase.TRANSFER
+
     fun start(): List<H5600Write> {
         phase = Phase.POLLING
         return listOf(poll())

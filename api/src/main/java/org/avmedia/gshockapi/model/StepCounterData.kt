@@ -47,6 +47,8 @@ data class StepCounterData(
     val warnings: List<String> = emptyList(),
     // DW-H5600 health data (energy, heart rate, goal). Null for ABL-100 and other watches.
     val h5600: H5600HealthData? = null,
+    /** The DW-H5600 LifeLog read stopped before the watch's END: only the blocks it confirmed, the rest is still on the watch. */
+    val stoppedEarly: Boolean = false,
 ) {
     companion object {
         fun unavailable() =
