@@ -177,22 +177,9 @@ object H5600HealthDecoder {
         val earlierSteps = sortedMapOf<LocalDate, Array<Int?>>()
         val earlierRaw = sortedMapOf<LocalDate, Array<Long?>>()
         // Steps and energy are separate sections: a read that brought only one of them still has its slots.
-        stepRecords.forEachIndexed { index, (slotSteps, _) ->
-            if (slotSteps > MAX_SLOT_VALUE) return@forEachIndexed
-            val t = slotTime(index)
-            val today = t.toLocalDate() == localTime.toLocalDate()
-            val hours = if (today) hourly else earlierSteps.getOrPut(t.toLocalDate()) { arrayOfNulls(HOURS) }
-            hours[t.hour] = (hours[t.hour] ?: 0) + slotSteps
-            intervals += ActivityPeriod(index = index, steps = slotSteps, intensity = IntArray(0))
-        }
+        addStepSlots(stepRecords, ::slotTime, localTime.toLocalDate(), hourly, earlierSteps, intervals)
         val hourlyRaw = arrayOfNulls<Long>(HOURS)
-        energyRecords.forEachIndexed { index, (raw, _) ->
-            if (raw > MAX_SLOT_VALUE) return@forEachIndexed
-            val t = slotTime(index)
-            val today = t.toLocalDate() == localTime.toLocalDate()
-            val hours = if (today) hourlyRaw else earlierRaw.getOrPut(t.toLocalDate()) { arrayOfNulls(HOURS) }
-            hours[t.hour] = (hours[t.hour] ?: 0L) + raw
-        }
+        addEnergySlots(energyRecords, ::slotTime, localTime.toLocalDate(), hourlyRaw, earlierRaw)
         val hourlyKcal = kcalOfHours(hourlyRaw)
         val earlierKcal = earlierRaw.mapValues { (_, raw) -> kcalOfHours(raw) }
         val earlierHours =
@@ -400,6 +387,40 @@ object H5600HealthDecoder {
         return (0 until body.size - RECORD_SIZE + 1 step RECORD_SIZE).map { offset ->
             val buffer = ByteBuffer.wrap(body, offset, RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN)
             (buffer.getShort().toInt() and 0xFFFF) to (buffer.getShort().toInt() and 0xFFFF)
+        }
+    }
+
+    /** Adds the step slots to [hourly] (the read's own [readDay]) or to [earlier] by date, and each slot to [intervals]. */
+    private fun addStepSlots(
+        records: List<Pair<Int, Int>>,
+        slotTime: (Int) -> LocalDateTime,
+        readDay: LocalDate,
+        hourly: Array<Int?>,
+        earlier: MutableMap<LocalDate, Array<Int?>>,
+        intervals: MutableList<ActivityPeriod>,
+    ) {
+        records.forEachIndexed { index, (slotSteps, _) ->
+            if (slotSteps > MAX_SLOT_VALUE) return@forEachIndexed
+            val t = slotTime(index)
+            val hours = if (t.toLocalDate() == readDay) hourly else earlier.getOrPut(t.toLocalDate()) { arrayOfNulls(HOURS) }
+            hours[t.hour] = (hours[t.hour] ?: 0) + slotSteps
+            intervals += ActivityPeriod(index = index, steps = slotSteps, intensity = IntArray(0))
+        }
+    }
+
+    /** Adds the raw energy slots to [hourlyRaw] (the read's own [readDay]) or to [earlier] by date. */
+    private fun addEnergySlots(
+        records: List<Pair<Int, Int>>,
+        slotTime: (Int) -> LocalDateTime,
+        readDay: LocalDate,
+        hourlyRaw: Array<Long?>,
+        earlier: MutableMap<LocalDate, Array<Long?>>,
+    ) {
+        records.forEachIndexed { index, (raw, _) ->
+            if (raw > MAX_SLOT_VALUE) return@forEachIndexed
+            val t = slotTime(index)
+            val hours = if (t.toLocalDate() == readDay) hourlyRaw else earlier.getOrPut(t.toLocalDate()) { arrayOfNulls(HOURS) }
+            hours[t.hour] = (hours[t.hour] ?: 0L) + raw
         }
     }
 

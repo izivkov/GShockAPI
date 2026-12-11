@@ -1,12 +1,14 @@
 package org.avmedia.gshockapi.io
 
+private const val INTERVAL_TIMER_NAME = "Interval timer"
+
 /** Activity codes of the settings (not the codes of the workout log). */
 object ActivityNames {
     private val NAMES =
         mapOf(
             1 to "Running", 2 to "Walking", 3 to "Biking", 4 to "Treadmill running", 5 to "Treadmill walking", 6 to "Gym",
             7 to "Pool", 8 to "Open water", 9 to "Trail running", 10 to "Motion sensor running", 11 to "Motion sensor walking",
-            12 to "Trekking", 13 to "Other", 14 to "Interval timer", 15 to "Fast walking", 16 to "Interval walking",
+            12 to "Trekking", 13 to "Other", 14 to INTERVAL_TIMER_NAME, 15 to "Fast walking", 16 to "Interval walking",
             17 to "Motion sensor fast walking", 18 to "Motion sensor interval walking",
         )
 
@@ -25,7 +27,7 @@ object ActivityModels {
 
     private val OFFERED: Map<String, List<Int>> = mapOf(H5600 to listOf(1, 2, 6, 14))
     private val NAMES: Map<String, Map<Int, String>> =
-        mapOf(H5600 to mapOf(1 to "Running", 2 to "Walking", 6 to "Gym workout", 14 to "Interval timer"))
+        mapOf(H5600 to mapOf(1 to "Running", 2 to "Walking", 6 to "Gym workout", 14 to INTERVAL_TIMER_NAME))
 
     /** The codes offered for [family]; a family not in the table gets the general list. */
     fun offered(family: String?): List<Int> = OFFERED[family] ?: ActivityListCodec.ACTIVITIES
@@ -239,7 +241,7 @@ object ActivityScreenListCodec {
             0x08 to "Compass",
             0x09 to "Almanac",
             0x0A to "Altitude navigation",
-            0x0B to "Interval timer",
+            0x0B to INTERVAL_TIMER_NAME,
         )
 
     fun name(code: Int): String = NAMES[code] ?: "0x%02X".format(code)

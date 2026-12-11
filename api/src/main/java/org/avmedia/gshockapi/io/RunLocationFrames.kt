@@ -43,7 +43,7 @@ object RunLocationFrames {
     ): ByteArray {
         val m = meters.coerceIn(0, MAX_METERS)
         val values = intArrayOf(CODE, command) + FIXED_HEAD + intArrayOf(m and 0xFF, (m shr 8) and 0xFF) + FIXED_TAIL
-        return ByteArray(values.size) { values[it].toByte() }
+        return Utils.byteArrayOfIntArray(values)
     }
 
     /** A 0x48 frame from the watch: to the [listener], answered on the all-features characteristic. */
