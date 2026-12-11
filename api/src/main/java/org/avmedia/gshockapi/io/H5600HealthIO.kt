@@ -202,7 +202,7 @@ object H5600HealthIO {
         requestStartedMs = System.currentTimeMillis()
         var locked = false
         try {
-            if (!watchSetupReady()) return StepCounterData.unavailable()
+            watchSetupMissing()?.let { return it }
             // No START in the middle of a time or settings exchange (the reads of the time exchange are counted one by one).
             WatchExchange.awaitNoSettingsExchange()
             // One exchange on the link at a time: a raw or settings read in progress finishes first.
@@ -230,18 +230,36 @@ object H5600HealthIO {
 
     /**
      * The connection setup runs first and the watch's own setup ends with `47 01`: before that no transfer and no setup
-     * reads of ours (they took the setup's answers). Without `47 01` the read is left out on this link (false).
+     * reads of ours (they took the setup's answers). Without `47 01` the read is left out on this link and marked for the
+     * next one (a link the phone made, kinds 0 and 10, may get none; the watch then ends it and comes back by itself with
+     * its full setup). A link that drops during the wait ends it at once. Null: the setup is done, the read goes on.
      */
-    private suspend fun watchSetupReady(): Boolean {
-        if (!org.avmedia.gshockapi.casio.ConnectionSetup.watchSetupDone) {
+    private suspend fun watchSetupMissing(): StepCounterData? {
+        val setup = org.avmedia.gshockapi.casio.ConnectionSetup
+        if (!setup.watchSetupDone) {
             org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read waits for 47 01 (the watch's setup)")
         }
-        if (org.avmedia.gshockapi.casio.ConnectionSetup.awaitWatchSetup()) return true
-        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
-            "LifeLog read left out: no 47 01 in ${org.avmedia.gshockapi.casio.ConnectionSetup.watchSetupWaitMs / 1000} s on this link",
-        )
-        lastError = "The watch has not finished its setup on this connection. The LifeLog is read at the next connection."
-        return false
+        val why =
+            when (setup.awaitWatchSetupResult()) {
+                org.avmedia.gshockapi.casio.ConnectionSetup.SetupWait.DONE -> return null
+                org.avmedia.gshockapi.casio.ConnectionSetup.SetupWait.LINK_GONE -> {
+                    org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("LifeLog read left out: the link dropped while it waited for 47 01")
+                    StepCounterData.NEXT_LINK_DROPPED
+                }
+                org.avmedia.gshockapi.casio.ConnectionSetup.SetupWait.TIMED_OUT -> {
+                    org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+                        "LifeLog read left out: no 47 01 in ${setup.watchSetupWaitMs / 1000} s on this link",
+                    )
+                    StepCounterData.NEXT_LINK_NO_SETUP
+                }
+            }
+        lastError =
+            if (why == StepCounterData.NEXT_LINK_DROPPED) {
+                "The watch disconnected before the LifeLog read. It is read at the next connection."
+            } else {
+                "The watch has not finished its setup on this connection. The LifeLog is read at the next connection."
+            }
+        return StepCounterData.unavailable().copy(atNextLink = why)
     }
 
     /** Up to [MAX_TRANSFER_ATTEMPTS] attempts; a dropped link ends them at once. */

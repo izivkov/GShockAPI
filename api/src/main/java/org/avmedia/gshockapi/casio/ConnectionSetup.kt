@@ -56,8 +56,14 @@ object ConnectionSetup {
     /** The `0x10` answer held back because a transfer was active; run by [onTransferEnded]. */
     @Volatile private var deferredKind: String? = null
 
+    /** Counts the link drops, so a wait for `47 01` knows that its link is gone. */
+    @Volatile private var linkLosses = 0
+
     /** The link dropped (the watch reconnects by itself, no `connect()`): the next `0x10` answer starts a new setup. */
-    fun onLinkLost() = reset()
+    fun onLinkLost() {
+        linkLosses++
+        reset()
+    }
 
     /**
      * A LifeLog or workout transfer ended: run the setup that was deferred while it was active.
@@ -121,13 +127,28 @@ object ConnectionSetup {
      * both are so within [timeoutMs]; false: the transfer is left out on this link (a transfer started without `47 01` on a
      * first connection after pairing got no answer and the watch dropped the link). Waiting holds nothing: settings reads go on.
      */
-    suspend fun awaitWatchSetup(timeoutMs: Long = watchSetupWaitMs): Boolean {
+    suspend fun awaitWatchSetup(timeoutMs: Long = watchSetupWaitMs): Boolean = awaitWatchSetupResult(timeoutMs) == SetupWait.DONE
+
+    /** How a wait for the watch's setup ended. */
+    enum class SetupWait { DONE, LINK_GONE, TIMED_OUT }
+
+    /** [awaitWatchSetup], and why it ended: a link that drops while the wait runs ends it at once ([SetupWait.LINK_GONE]). */
+    suspend fun awaitWatchSetupResult(timeoutMs: Long = watchSetupWaitMs): SetupWait {
+        val losses = linkLosses
         awaitIdle()
-        if (watchSetupDone) return true
         return kotlinx.coroutines.withTimeoutOrNull(timeoutMs.milliseconds) {
-            while (!watchSetupDone) kotlinx.coroutines.delay(100.milliseconds)
-            true
-        } ?: false
+            var result: SetupWait? = null
+            while (result == null) {
+                result =
+                    when {
+                        linkLosses != losses -> SetupWait.LINK_GONE
+                        watchSetupDone -> SetupWait.DONE
+                        else -> null
+                    }
+                if (result == null) kotlinx.coroutines.delay(100.milliseconds)
+            }
+            result
+        } ?: SetupWait.TIMED_OUT
     }
 
     /** `47 01` came (called by [ConnectionKeepAlive.onSetup]). */
