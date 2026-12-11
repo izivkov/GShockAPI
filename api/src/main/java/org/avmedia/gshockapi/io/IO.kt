@@ -72,6 +72,12 @@ object IO {
         bytesArray: ByteArray,
     ): Boolean = WatchLink.writeChecked(handle, bytesArray)
 
+    /** Like [writeChecked], with the GATT status of a write the watch refused. */
+    suspend fun writeResult(
+        handle: GetSetMode,
+        bytesArray: ByteArray,
+    ): org.avmedia.gshockapi.casio.WriteResult = WatchLink.writeResult(handle, bytesArray)
+
     fun writeCmd(
         handle: GetSetMode,
         cmd: String,

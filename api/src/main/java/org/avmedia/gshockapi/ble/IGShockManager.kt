@@ -18,6 +18,7 @@ import org.avmedia.gshockapi.ProgressEvents
 import org.avmedia.gshockapi.casio.CasioConstants
 import org.avmedia.gshockapi.casio.CommandTable
 import org.avmedia.gshockapi.casio.WatchChannel
+import org.avmedia.gshockapi.casio.WriteResult
 import timber.log.Timber
 import java.util.UUID
 
@@ -88,6 +89,12 @@ interface GShock {
         handle: GetSetMode,
         data: ByteArray,
     ): Boolean
+
+    /** [writeChecked] with the GATT status of a failed write, when Android gave one. */
+    suspend fun writeResult(
+        handle: GetSetMode,
+        data: ByteArray,
+    ): WriteResult = WriteResult(writeChecked(handle, data))
 
     /**
      * Like [write], but returns only once the write has completed: true if it succeeded,
@@ -520,18 +527,23 @@ private class GShockManagerImpl(
     override suspend fun writeChecked(
         handle: GetSetMode,
         data: ByteArray,
-    ): Boolean {
+    ): Boolean = writeResult(handle, data).ok
+
+    override suspend fun writeResult(
+        handle: GetSetMode,
+        data: ByteArray,
+    ): WriteResult {
         // The link is away (an always-connected watch drops by design): wait for it, else fail plainly.
         if (characteristicUUIDs.isEmpty() &&
             !ReconnectWait.awaitLink({ characteristicUUIDs.isNotEmpty() && writeCharacteristicHolder != null })
         ) {
             ProgressEvents.onNext("ApiError", ReconnectWait.NOT_CONNECTED_MESSAGE)
-            return false
+            return WriteResult(false)
         }
 
         if (!isServiceSupported(handle)) {
             Timber.e("${handle.name.lowercase()} feature not supported")
-            return false
+            return WriteResult(false)
         }
 
         val characteristic =
@@ -552,7 +564,7 @@ private class GShockManagerImpl(
                 "Cannot write handle=${handle.name} characteristic=${characteristic?.uuid}: " +
                     "properties=${characteristic?.properties?.let(::propsToString) ?: "unavailable"}",
             )
-            return false
+            return WriteResult(false)
         }
 
         val isStartupRead = handle == GetSetMode.GET && data.firstOrNull()?.toInt()?.and(0xFF) in setOf(0x10, 0x22)
@@ -562,11 +574,11 @@ private class GShockManagerImpl(
         }
 
         return try {
-            val finished = CompletableDeferred<Boolean>()
+            val finished = CompletableDeferred<WriteResult>()
             writeCharacteristic(characteristic, data, writeType)
                 .done {
                     if (isStartupRead) Timber.i("Startup read write completed: request=0x$requestHex")
-                    finished.complete(true)
+                    finished.complete(WriteResult(true))
                 }
                 .fail { _, status ->
                     Timber.e(
@@ -575,17 +587,17 @@ private class GShockManagerImpl(
                             "properties=${characteristic?.properties?.let(::propsToString)} " +
                             "writeType=$writeType status=$status",
                     )
-                    finished.complete(false)
+                    finished.complete(WriteResult(false, status))
                 }
-                .invalid { finished.complete(false) }
+                .invalid { finished.complete(WriteResult(false)) }
                 .enqueue()
             withTimeoutOrNull(CommandTable.REQUEST_TIMEOUT_MS) { finished.await() }
-                ?: false.also { Timber.w("No write result within ${CommandTable.REQUEST_TIMEOUT_MS} ms: request=0x$requestHex") }
+                ?: WriteResult(false).also { Timber.w("No write result within ${CommandTable.REQUEST_TIMEOUT_MS} ms: request=0x$requestHex") }
         } catch (e: Exception) {
             Timber.e(e, "Error writing to characteristic ${characteristic?.uuid}")
             ProgressEvents.onNext("ApiError", "Failed to write data: ${e.message}")
             disconnect()
-            false
+            WriteResult(false)
         }
     }
 }

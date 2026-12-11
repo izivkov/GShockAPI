@@ -25,13 +25,22 @@ import timber.log.Timber
 object Connection {
     /** The queue's way to the radio: the write result of the current manager, false when there is none. */
     private val ManagerTransport =
-        WatchTransport { channel, frame ->
-            val manager = bleManager
-            if (manager == null) {
-                ProgressEvents.onNext("ApiError", "Connection manager is not initialized")
-                false
-            } else {
-                manager.writeChecked(channel.handle, frame)
+        object : WatchTransport {
+            override suspend fun write(
+                channel: org.avmedia.gshockapi.casio.WatchChannel,
+                frame: ByteArray,
+            ): Boolean = writeResult(channel, frame).ok
+
+            override suspend fun writeResult(
+                channel: org.avmedia.gshockapi.casio.WatchChannel,
+                frame: ByteArray,
+            ): org.avmedia.gshockapi.casio.WriteResult {
+                val manager = bleManager
+                if (manager == null) {
+                    ProgressEvents.onNext("ApiError", "Connection manager is not initialized")
+                    return org.avmedia.gshockapi.casio.WriteResult(false)
+                }
+                return manager.writeResult(channel.handle, frame)
             }
         }
 
