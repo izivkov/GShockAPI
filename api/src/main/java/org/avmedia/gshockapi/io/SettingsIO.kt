@@ -38,6 +38,10 @@ import kotlin.experimental.or
 @RequiresApi(Build.VERSION_CODES.O)
 object SettingsIOFunctional {
     // Constants for bit masks (all preserved from original)
+    /**
+     * Byte 1 bit 0x01 set is 24-hour time. Checked on a GBX-H5600: cleared, the watch shows 12-hour time with P in
+     * the afternoon; set again, 24-hour time.
+     */
     private const val MASK_24_HOURS = 0b00000001
     private const val MASK_BUTTON_TONE_OFF = 0b00000010
     private const val MASK_AUTO_LIGHT_OFF = 0b00000100
@@ -54,6 +58,10 @@ object SettingsIOFunctional {
     private const val SOUND_ONLY = 0b0100 // Sound only (0x4)
     private const val SILENT = 0b0000 // silent (0x0)
 
+    /**
+     * Hourly signal, byte 12 bit 0x20 of the extended frame (DW-H5600 family). Checked on a GBX-H5600: set, the
+     * watch beeps on the hour; cleared, it stops.
+     */
     private const val CHIME = 0b00100000
 
     enum class SettingType {

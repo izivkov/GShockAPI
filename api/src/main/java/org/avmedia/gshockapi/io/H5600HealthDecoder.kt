@@ -6,12 +6,14 @@ import org.avmedia.gshockapi.model.ActivityPeriod
 import org.avmedia.gshockapi.model.ActivitySeconds
 import org.avmedia.gshockapi.model.ClosedDay
 import org.avmedia.gshockapi.model.DailySummary
+import org.avmedia.gshockapi.model.DatedHour
 import org.avmedia.gshockapi.model.H5600HealthData
 import org.avmedia.gshockapi.model.HeartRateSamples
 import org.avmedia.gshockapi.model.HeartRateSummary
 import org.avmedia.gshockapi.model.StepCounterData
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -26,7 +28,8 @@ import java.time.ZoneOffset
  * Stream layout, from the transfer captures:
  * - Every bulk notification starts with 0x05. The watch sends each block (the header, then one block
  *   per announced frame, in announcement order) as chunks of 512 data bytes, each followed by a
- *   2-byte checksum. A chunk spans several notifications, so a checksum is not at the end of a
+ *   2-byte checksum (CRC-16/KERMIT over the chunk as received, low byte first; see [checksumFailure], a mismatch is a
+ *   warning). A chunk spans several notifications, so a checksum is not at the end of a
  *   notification. Prefix and checksums are removed (see [lifeLogStream]), then every byte is
  *   XOR'd with 0xFF.
  * - The stream begins with a 20-byte header: magic `00 0F 00 00 00`, then the UTC time
@@ -55,6 +58,23 @@ object H5600HealthDecoder {
 
     /** The reliability values a heart rate record can carry (byte 1); anything else, 254 among them, is none. */
     val HR_RELIABILITY_STEPS = setOf(0, 25, 50, 75, 100)
+
+    /**
+     * Whole kcal per hour from the hours' summed slot values (kcal x 128; null: no slot). The fractions are kept across
+     * hours: each hour is the rounded running total at its end minus the one at its start, so the hours add up to the
+     * slots' total rounded once. Cutting every slot to whole kcal read about 5 % low against the watch's daily total.
+     */
+    internal fun kcalOfHours(raw: Array<Long?>): Array<Int?> {
+        var sum = 0L
+        var shown = 0L
+        return Array(raw.size) { h ->
+            raw[h]?.let { r ->
+                sum += r
+                val end = (sum + ENERGY_SCALE / 2) / ENERGY_SCALE
+                (end - shown).toInt().also { shown = end }
+            }
+        }
+    }
 
     /** The largest valid 5-minute slot value (steps, or kcal x 128); above it the watch marks "no data". */
     private const val MAX_SLOT_VALUE = 65_500
@@ -97,7 +117,6 @@ object H5600HealthDecoder {
     private const val CLOSED_HEART_RATE_TAG = 0x5E
     private const val CLOSED_HEART_RATE_AT = 99
     private const val WATCH_CONDITION_LIFELOG_BYTE = 9
-    private const val WATCH_CONDITION_ACTIVITY_BYTE = 8
     private val HEADER_MAGIC = byteArrayOf(0x00, 0x0F, 0x00, 0x00, 0x00)
     private val FRAME_ORDER = intArrayOf(0x65, 0x50, 0x51, 0x52, 0x53, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x63, 0x72)
 
@@ -144,28 +163,33 @@ object H5600HealthDecoder {
         val spans = locateFrames(stream, announcedLengths)
         val warnings = mutableListOf("header step total is not verified against the app on every day")
         if (!stepsReadable) warnings += "header step total not reported: header layout not recognised"
+        checksumFailure(notifications, announcedLengths)?.let { warnings += it }
 
         val stepRecords = frameRecords(stream, spans, TAG_STEPS)
         val energyRecords = frameRecords(stream, spans, TAG_ENERGY)
         val hourly = arrayOfNulls<Int>(HOURS)
         val intervals = mutableListOf<ActivityPeriod>()
 
-        fun slotHour(index: Int): Int? {
-            val slotTime = utcTime.minusMinutes(SLOT_MINUTES * index).atZoneSameInstant(zone).toLocalDateTime()
-            // Only the slots of the read's own day go into its hours: yesterday's 23:00 slot is not today's hour 23.
-            return slotTime.hour.takeIf { slotTime.toLocalDate() == localTime.toLocalDate() }
-        }
+        fun slotTime(index: Int): LocalDateTime = utcTime.minusMinutes(SLOT_MINUTES * index).atZoneSameInstant(zone).toLocalDateTime()
+
+        // Only the slots of the read's own day go into its hours: yesterday's 23:00 slot is not today's hour 23. The
+        // slots of earlier days (the first read after midnight) go into [H5600HealthData.earlierHours] by their date.
+        val earlierSteps = sortedMapOf<LocalDate, Array<Int?>>()
+        val earlierRaw = sortedMapOf<LocalDate, Array<Long?>>()
         // Steps and energy are separate sections: a read that brought only one of them still has its slots.
-        stepRecords.forEachIndexed { index, (slotSteps, _) ->
-            if (slotSteps > MAX_SLOT_VALUE) return@forEachIndexed
-            slotHour(index)?.let { hourly[it] = (hourly[it] ?: 0) + slotSteps }
-            intervals += ActivityPeriod(index = index, steps = slotSteps, intensity = IntArray(0))
-        }
-        val hourlyKcal = arrayOfNulls<Int>(HOURS)
-        energyRecords.forEachIndexed { index, (raw, _) ->
-            if (raw > MAX_SLOT_VALUE) return@forEachIndexed
-            slotHour(index)?.let { hourlyKcal[it] = (hourlyKcal[it] ?: 0) + raw / ENERGY_SCALE }
-        }
+        addStepSlots(stepRecords, ::slotTime, localTime.toLocalDate(), hourly, earlierSteps, intervals)
+        val hourlyRaw = arrayOfNulls<Long>(HOURS)
+        addEnergySlots(energyRecords, ::slotTime, localTime.toLocalDate(), hourlyRaw, earlierRaw)
+        val hourlyKcal = kcalOfHours(hourlyRaw)
+        val earlierKcal = earlierRaw.mapValues { (_, raw) -> kcalOfHours(raw) }
+        val earlierHours =
+            (earlierSteps.keys + earlierRaw.keys).toSortedSet().flatMap { date ->
+                (0 until HOURS).mapNotNull { h ->
+                    val steps = earlierSteps[date]?.get(h)
+                    val kcal = earlierKcal[date]?.get(h)
+                    if (steps == null && kcal == null) null else DatedHour(date, h, steps = steps, kcal = kcal)
+                }
+            }
         if (stepRecords.size < MIN_SLOTS_FOR_FULL_DAY) warnings += "only recent slots were transferred; hourly values are partial"
 
         val currentStats = frameBody(stream, spans, TAG_CURRENT_STATS)
@@ -213,9 +237,11 @@ object H5600HealthDecoder {
                     },
                 closedDays = closed,
                 hourlyKcal = hourlyKcal.toList(),
+                earlierHours = earlierHours,
                 stepGoal = stepGoal,
                 lifeLogPending = watchFlags?.let { it[WATCH_CONDITION_LIFELOG_BYTE].toInt() != 0 },
-                activityLogPending = watchFlags?.let { it[WATCH_CONDITION_ACTIVITY_BYTE].toInt() != 0 },
+                // Waiting workouts are frame byte 7 (1 or 2), see [WorkoutReadTrigger]; byte 8 is set while a workout runs.
+                activityLogPending = watchFlags?.let { WorkoutReadTrigger.waiting(WorkoutReadTrigger.flagOf(it)) },
             )
 
         return StepCounterData(
@@ -246,33 +272,75 @@ object H5600HealthDecoder {
         notifications: List<ByteArray>,
         announcedLengths: Map<Int, Int>,
     ): ByteArray {
+        val raw = bulkPayload(notifications)
+        val out = java.io.ByteArrayOutputStream()
+        for (chunk in chunks(raw.size, announcedLengths)) out.write(raw, chunk.first, chunk.last - chunk.first + 1)
+        return out.toByteArray().map { (it.toInt() xor 0xFF).toByte() }.toByteArray()
+    }
+
+    /**
+     * Why the chunks of a LifeLog transfer cannot be trusted, or null when every chunk's checksum matches. The checksum is
+     * CRC-16/KERMIT, low byte first, over the chunk's bytes as received (before the inversion), as in the workout
+     * transfer. Chunks are counted from 1 in arrival order (chunk 1 is the header). Only the chunks of the header and the
+     * announced blocks are checked: not a chunk whose checksum bytes did not arrive (a cut stream), nor bytes beyond the
+     * announced blocks.
+     */
+    fun checksumFailure(
+        notifications: List<ByteArray>,
+        announcedLengths: Map<Int, Int>,
+    ): String? {
+        val raw = bulkPayload(notifications)
+        chunks(raw.size, announcedLengths, beyondAnnounced = false).forEachIndexed { index, chunk ->
+            val at = chunk.last + 1
+            if (at + CHECKSUM_BYTES > raw.size) return null
+            val stored = (raw[at].toInt() and 0xFF) or ((raw[at + 1].toInt() and 0xFF) shl 8)
+            if (WorkoutCodec.crc16Kermit(raw, chunk.first, at) != stored) {
+                return "LifeLog chunk ${index + 1} checksum mismatch"
+            }
+        }
+        return null
+    }
+
+    /** The bulk notifications' payloads (prefix dropped), in arrival order. */
+    private fun bulkPayload(notifications: List<ByteArray>): ByteArray {
         val payload = java.io.ByteArrayOutputStream()
         for (notification in notifications) {
             if (notification.size > 1 && notification[0] == BULK_PREFIX) {
                 payload.write(notification, 1, notification.size - 1)
             }
         }
-        val raw = payload.toByteArray()
-        val out = java.io.ByteArrayOutputStream()
-        var pos = 0
+        return payload.toByteArray()
+    }
 
+    /**
+     * The data bytes of each chunk in a payload of [size] bytes (each chunk is followed by its 2 checksum bytes), as
+     * [lifeLogStream] reads the blocks. Empty chunks are left out; [beyondAnnounced] false: also the bytes after the
+     * announced blocks.
+     */
+    private fun chunks(
+        size: Int,
+        announcedLengths: Map<Int, Int>,
+        beyondAnnounced: Boolean = true,
+    ): List<IntRange> {
+        val out = mutableListOf<IntRange>()
+        var pos = 0
         val blockLengths = listOf(announcedLengths[0] ?: HEADER_SIZE) + announcedLengths.filterKeys { it != 0 }.values
         for (length in blockLengths) {
             var remaining = length
-            while (remaining > 0 && pos < raw.size) {
-                val take = minOf(CHUNK_BYTES, remaining, raw.size - pos)
-                out.write(raw, pos, take)
+            while (remaining > 0 && pos < size) {
+                val take = minOf(CHUNK_BYTES, remaining, size - pos)
+                out += pos until pos + take
                 pos += take + CHECKSUM_BYTES
                 remaining -= take
             }
         }
-        while (pos < raw.size) {
-            val left = raw.size - pos
+        while (beyondAnnounced && pos < size) {
+            val left = size - pos
             val take = if (left > CHUNK_BYTES + CHECKSUM_BYTES) CHUNK_BYTES else maxOf(0, left - CHECKSUM_BYTES)
-            out.write(raw, pos, take)
+            if (take > 0) out += pos until pos + take
             pos += take + CHECKSUM_BYTES
         }
-        return out.toByteArray().map { (it.toInt() xor 0xFF).toByte() }.toByteArray()
+        return out
     }
 
     private fun locateFrames(
@@ -319,6 +387,40 @@ object H5600HealthDecoder {
         return (0 until body.size - RECORD_SIZE + 1 step RECORD_SIZE).map { offset ->
             val buffer = ByteBuffer.wrap(body, offset, RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN)
             (buffer.getShort().toInt() and 0xFFFF) to (buffer.getShort().toInt() and 0xFFFF)
+        }
+    }
+
+    /** Adds the step slots to [hourly] (the read's own [readDay]) or to [earlier] by date, and each slot to [intervals]. */
+    private fun addStepSlots(
+        records: List<Pair<Int, Int>>,
+        slotTime: (Int) -> LocalDateTime,
+        readDay: LocalDate,
+        hourly: Array<Int?>,
+        earlier: MutableMap<LocalDate, Array<Int?>>,
+        intervals: MutableList<ActivityPeriod>,
+    ) {
+        records.forEachIndexed { index, (slotSteps, _) ->
+            if (slotSteps > MAX_SLOT_VALUE) return@forEachIndexed
+            val t = slotTime(index)
+            val hours = if (t.toLocalDate() == readDay) hourly else earlier.getOrPut(t.toLocalDate()) { arrayOfNulls(HOURS) }
+            hours[t.hour] = (hours[t.hour] ?: 0) + slotSteps
+            intervals += ActivityPeriod(index = index, steps = slotSteps, intensity = IntArray(0))
+        }
+    }
+
+    /** Adds the raw energy slots to [hourlyRaw] (the read's own [readDay]) or to [earlier] by date. */
+    private fun addEnergySlots(
+        records: List<Pair<Int, Int>>,
+        slotTime: (Int) -> LocalDateTime,
+        readDay: LocalDate,
+        hourlyRaw: Array<Long?>,
+        earlier: MutableMap<LocalDate, Array<Long?>>,
+    ) {
+        records.forEachIndexed { index, (raw, _) ->
+            if (raw > MAX_SLOT_VALUE) return@forEachIndexed
+            val t = slotTime(index)
+            val hours = if (t.toLocalDate() == readDay) hourlyRaw else earlier.getOrPut(t.toLocalDate()) { arrayOfNulls(HOURS) }
+            hours[t.hour] = (hours[t.hour] ?: 0L) + raw
         }
     }
 

@@ -214,7 +214,8 @@ enum class LengthUnit(val bit: Boolean, val label: String) {
 
 /**
  * Fields of the basic settings (0x13) that the health settings screen uses:
- * index 11 bit 0 length unit (0 km, 1 miles), bit 1 step reminder;
+ * index 11 bit 0 length unit (0 km, 1 miles), bit 1 step reminder, bit 6 wear detection (the back of the watch senses
+ * when it is worn; checked on a GBX-H5600: set and cleared, read back and kept);
  * index 12, 13 night window start hour and minute, index 14, 15 end hour and minute.
  */
 object BasicHealthFieldsCodec {
@@ -224,12 +225,14 @@ object BasicHealthFieldsCodec {
     private const val NIGHT_END_INDEX = 14
     private const val UNIT_BIT = 0x01
     private const val REMINDER_BIT = 0x02
+    private const val WEAR_BIT = 0x40
 
     data class Fields(
         val unit: LengthUnit,
         val stepReminder: Boolean,
         val nightStart: Pair<Int, Int>,
         val nightEnd: Pair<Int, Int>,
+        val wearDetection: Boolean = false,
     )
 
     fun parse(frame: ByteArray): Fields? {
@@ -240,6 +243,7 @@ object BasicHealthFieldsCodec {
             stepReminder = flags and REMINDER_BIT != 0,
             nightStart = Frame.time(frame, NIGHT_START_INDEX) ?: return null,
             nightEnd = Frame.time(frame, NIGHT_END_INDEX) ?: return null,
+            wearDetection = flags and WEAR_BIT != 0,
         )
     }
 
@@ -252,6 +256,11 @@ object BasicHealthFieldsCodec {
         frame: ByteArray,
         unit: LengthUnit,
     ): ByteArray? = withFlag(frame, UNIT_BIT, unit.bit)
+
+    fun withWearDetection(
+        frame: ByteArray,
+        on: Boolean,
+    ): ByteArray? = withFlag(frame, WEAR_BIT, on)
 
     private fun withFlag(
         frame: ByteArray,
@@ -285,7 +294,11 @@ object BasicHealthFieldsCodec {
     val NIGHT_BYTES: Set<Int> = (NIGHT_START_INDEX..NIGHT_END_INDEX + 1).map { it + 1 }.toSet()
 }
 
-/** Step goal (0x43): index 0 to 2 are the daily steps, three bytes, low byte first. Other bytes are never touched. */
+/**
+ * Step goal (0x43): index 0 to 2 are the daily steps, three bytes, low byte first. Index 5 to 7 are the monthly running
+ * distance goal in tenths of a kilometre, low byte first (checked on a GBX-H5600: 50 km written as F4 01 00 and kept).
+ * Other bytes are never touched.
+ */
 object StepGoalCodec {
     const val CODE = 0x43
     const val MIN_STEPS = 100
@@ -306,10 +319,33 @@ object StepGoalCodec {
     }
 
     val BYTES: Set<Int> = setOf(1, 2, 3)
+
+    private const val RUN_DISTANCE_INDEX = 5
+    const val MAX_RUN_DISTANCE = 100_000
+
+    /** The monthly running distance goal in tenths of a kilometre (0 is no goal); null for a frame without it. */
+    fun monthlyRunDistance(frame: ByteArray): Int? {
+        if (!Frame.hasIndex(frame, CODE, RUN_DISTANCE_INDEX + 2)) return null
+        return (0..2).sumOf { (Frame.u8(frame, RUN_DISTANCE_INDEX + it) ?: return null) shl (8 * it) }
+    }
+
+    /** Sets the monthly running distance goal in tenths of a kilometre, 0 to [MAX_RUN_DISTANCE]; the step goal stays. */
+    fun withMonthlyRunDistance(
+        frame: ByteArray,
+        tenthsKm: Int,
+    ): ByteArray? {
+        if (monthlyRunDistance(frame) == null || tenthsKm !in 0..MAX_RUN_DISTANCE) return null
+        return Frame.withBytes(
+            frame,
+            (0..2).associate { RUN_DISTANCE_INDEX + it to ((tenthsKm shr (8 * it)) and 0xFF) },
+        )
+    }
+
+    val RUN_DISTANCE_BYTES: Set<Int> = (RUN_DISTANCE_INDEX + 1..RUN_DISTANCE_INDEX + 3).toSet()
 }
 
 /**
- * Profile (0x45), value indices 1 to 8 bit-inverted on the wire (see [flip]): index 0 flags (bit 0 sex field, bit 2 imperial length, bit 3 weight not kg, bit 4 energy not kcal),
+ * Profile (0x45), value indices 1 to 8 bit-inverted on the wire (see [flip]): index 0 flags (bit 0 sex field, bit 1 wrist, bit 2 imperial length, bit 3 weight not kg, bit 4 energy not kcal),
  * index 1, 2 height and 3, 4 weight (BCD, lowest pair first), 5, 6 birth year (BCD, full year), 7 month, 8 day.
  * The pair order is still checked against a plausible height (low pair first is tried first). When nothing is
  * plausible the profile is "not recognised" and never written. Height, weight and the birth date are writable;
@@ -344,6 +380,7 @@ object ProfileCodec {
         val imperialLength: Boolean = false,
         val weightNotKg: Boolean = false,
         val energyNotKcal: Boolean = false,
+        val rightWrist: Boolean = false,
     ) {
         val heightCm: Int get() = if (imperialLength) Math.round(height * 2.54).toInt() else height
         val weightKg: Int get() = if (weightNotKg) Math.round(weight / 2.2046226).toInt() else weight
@@ -368,7 +405,19 @@ object ProfileCodec {
             val month = Frame.u8(frame, 7)?.let { digits(it) }?.takeIf { it in 1..12 }
             val day = Frame.u8(frame, 8)?.let { digits(it) }?.takeIf { it in 1..31 }
             val flags = Frame.u8(frame, 0) ?: 0
-            return Profile(height, weight, year, month, day, lowFirst, flags and 1 != 0, flags and 4 != 0, flags and 8 != 0, flags and 16 != 0)
+            return Profile(
+                height,
+                weight,
+                year,
+                month,
+                day,
+                lowFirst,
+                flags and 1 != 0,
+                flags and 4 != 0,
+                flags and 8 != 0,
+                flags and 16 != 0,
+                flags and RIGHT_WRIST_BIT != 0,
+            )
         }
         return null
     }
@@ -385,6 +434,40 @@ object ProfileCodec {
 
     /** Frame bytes that [withFemale] may change. */
     val SEX_BYTES: Set<Int> = setOf(1)
+
+    private const val RIGHT_WRIST_BIT = 0x02
+    private const val ENERGY_KJ_BIT = 0x10
+
+    /**
+     * Index 0 bit 1: the wrist the watch is worn on, 0 left, 1 right. Only that bit changes; the flag byte is not inverted.
+     * Checked on a GBX-H5600: both values are kept (read back).
+     */
+    fun withRightWrist(
+        frame: ByteArray,
+        right: Boolean,
+    ): ByteArray? = withFlag(frame, RIGHT_WRIST_BIT, right)
+
+    /**
+     * Index 0 bit 4: the energy unit the watch shows, 0 kcal, 1 kJ. Only the unit shown changes, not a stored number.
+     * Checked on a GBX-H5600: both values are kept (read back).
+     */
+    fun withEnergyInKj(
+        frame: ByteArray,
+        kj: Boolean,
+    ): ByteArray? = withFlag(frame, ENERGY_KJ_BIT, kj)
+
+    private fun withFlag(
+        frame: ByteArray,
+        mask: Int,
+        on: Boolean,
+    ): ByteArray? {
+        if (parse(frame) == null) return null
+        val flags = Frame.u8(frame, 0) ?: return null
+        return Frame.withBytes(frame, mapOf(0 to Frame.bits(flags, mask, on)))
+    }
+
+    /** Frame bytes that [withRightWrist] and [withEnergyInKj] may change. */
+    val FLAG_BYTES: Set<Int> = setOf(1)
 
     /** Height and weight as the numbers in the frame's own units (see [Profile]); the flag byte stays. */
     fun withHeightAndWeight(

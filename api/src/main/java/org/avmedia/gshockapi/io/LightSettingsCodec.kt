@@ -2,7 +2,7 @@ package org.avmedia.gshockapi.io
 
 /**
  * The light fields of the basic settings (0x13): index 0 bit 2 auto light, set means off (the polarity of
- * [SettingsIO], unconfirmed for the DW-H5600 family); index 1 low nibble the light duration, 0 short, 1 long
+ * [SettingsIO], checked on a GBX-H5600); index 1 low nibble the light duration, 0 short, 1 long
  * (the two values [SettingsIO] knows; any other value is not understood and never written). The other bits of
  * both bytes and every other byte stay as they are.
  */

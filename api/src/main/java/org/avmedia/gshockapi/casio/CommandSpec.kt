@@ -133,6 +133,7 @@ object CommandTable {
             writeOnly(0x25, "leap seconds", LongProcess.TIME_EXCHANGE),
             readOnly(0x26, "module id"),
             readOnly(0x28, "watch condition", min = 9, unsolicited = true),
+            rw(0x2A, "program timer (interval timer)", ReadSpec(minValue = 16), back = CHECKED),
             rw(0x2D, "exercise profile (older models)"),
             rw(0x2E, "tide", ReadSpec(minValue = 6, options = ONE, matchOptions = 1), back = CHECKED),
             rw(0x2F, "time exchange value"),
@@ -155,6 +156,7 @@ object CommandTable {
             rw(0x44, "timer name", ReadSpec(options = ONE, matchOptions = 1)),
             rw(0x45, "profile", ReadSpec(minValue = 9), back = CHECKED),
             CommandSpec(0x47, "setup done (watch to app)", unsolicited = true),
+            CommandSpec(0x48, "phone distance for a workout", write = WriteSpec(), unsolicited = true),
             CommandSpec(0x49, "connection check", write = WriteSpec(), unsolicited = true),
             rw(0x4E, "activity value", ReadSpec(options = ONE, matchOptions = 1), back = CHECKED),
             rw(0x4F, "physical settings", ReadSpec(minValue = 9), back = CHECKED),
@@ -163,6 +165,7 @@ object CommandTable {
             rw(0x52, "widgets", back = CHECKED),
             rw(0x53, "activity list", ReadSpec(minValue = 14), back = CHECKED),
             rw(0x54, "activity item wrapper", ReadSpec(options = 1..8), back = CHECKED),
+            // A GBX-H5600 refuses a bare 0x55 read (status 81); its training alerts are read per activity through 0x54.
             rw(0x55, "setting 55", ReadSpec(minValue = 14), back = CHECKED),
             rw(0x56, "activity value 56", ReadSpec(options = ONE, matchOptions = 0), back = CHECKED),
             rw(0x57, "stride", ReadSpec(minValue = 2), back = CHECKED),

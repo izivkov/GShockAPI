@@ -26,7 +26,7 @@ data class H5600HealthData(
     val stepGoal: Int? = null,
     /** True when the watch reports LifeLog data not yet transferred; null when unknown. */
     val lifeLogPending: Boolean? = null,
-    /** True when the watch reports workout (ActivityLog) data pending; null when unknown. */
+    /** True when the watch reports workout (ActivityLog) data pending (0x28 frame byte 7 is 1 or 2); null when unknown. */
     val activityLogPending: Boolean? = null,
     /** Sleep and Nightly Recharge from sections 0x53 and 0x5A; null on a transfer without them. */
     val sleep: SleepData? = null,
@@ -43,10 +43,24 @@ data class H5600HealthData(
      */
     val hourlyKcal: List<Int?> = emptyList(),
     /**
+     * The hours of days before the read's day that its 5-minute slots reach into (the first read after midnight brings
+     * the evening's last slots), oldest first: steps and kcal of this read's slots only, like [hourlyKcal].
+     */
+    val earlierHours: List<DatedHour> = emptyList(),
+    /**
      * Heart rate per 2-minute slot from section 0x52, oldest first, watch local time; only slots with a valid value. A read
      * carries only the slots since the last read; the app lays them over the stored day.
      */
     val heartRateSlots: List<HeartRateSlot> = emptyList(),
+)
+
+/** One hour of a day before the read's own: the sum of the read's step slots and their energy in kcal (null: no slot). */
+@Keep
+data class DatedHour(
+    val date: java.time.LocalDate,
+    val hour: Int,
+    val steps: Int?,
+    val kcal: Int?,
 )
 
 /**

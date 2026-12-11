@@ -527,9 +527,9 @@ data object WatchInfo {
             put("GBD-200", WatchModel.GBD)
             // Module 3509: DW-B5600
             put("DW-B5600", WatchModel.DW_B5600)
-            // Module 3515: GBD-H2000, DW-GH5600
+            // Module 3515: GBD-H2000
             put("GBD-H2000", WatchModel.DW_H5600)
-            // Module 3515: DW-GH5600
+            // Module 3590: DW-GH5600
             put("DW-GH5600", WatchModel.DW_H5600)
             // Module 3516: DW-H5600
             put("DW-H5600", WatchModel.DW_H5600)

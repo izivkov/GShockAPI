@@ -46,16 +46,19 @@ object H5600SleepDecoder {
     ): SleepData {
         val read = records(nightBody, NIGHT_RECORD_BYTES).map { night(it, zone) }
         val nights = read.mapNotNull { it?.first }.sortedBy { it.date }
+        // Each timeline with the date of its own night (0x53 record i belongs to 0x5A record i).
         val timelines =
             records(stageBody, STAGE_RECORD_BYTES).mapIndexedNotNull { i, r ->
-                read.getOrNull(i)?.second?.let { start -> timeline(r, start, zone) }
+                val night = read.getOrNull(i) ?: return@mapIndexedNotNull null
+                night.second?.let { start -> timeline(r, start, zone)?.let { night.first.date to it } }
             }
-        val newest = timelines.maxByOrNull { it.first }
+        val newest = timelines.maxByOrNull { it.second.first }?.second
         return SleepData(
             night = nights.lastOrNull { !it.isEmpty },
             nights = nights,
             stages = newest?.second.orEmpty(),
             stagesStart = newest?.first,
+            stagesByNight = timelines.associate { (date, t) -> date to t.second },
         )
     }
 

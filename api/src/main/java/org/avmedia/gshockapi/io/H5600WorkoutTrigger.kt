@@ -1,9 +1,9 @@
 package org.avmedia.gshockapi.io
 
 /**
- * When a LifeLog read is followed by a workout download. The watch flags waiting workouts in `0x28` (step 8 of the setup; the
- * flag itself is not yet seen on the watch), so a read also looks once an hour without the flag. The download skips
- * workouts already fetched, so looking costs one group header read. Pure.
+ * When a LifeLog read is followed by a workout download. The watch flags waiting workouts in `0x28` (step 8 of the setup;
+ * seen on a GBX-H5600: index 6 is 1 after a workout until it is read), and a read also looks once an hour without the flag.
+ * The download skips workouts already fetched, so looking costs one group header read. Pure.
  */
 object WorkoutReadTrigger {
     const val CHECK_EVERY_MS = 3_600_000L

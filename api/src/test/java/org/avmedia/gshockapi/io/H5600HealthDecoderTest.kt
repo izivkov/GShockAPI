@@ -71,8 +71,8 @@ class H5600HealthDecoderTest {
         assertEquals(60, data.hourlyByHour[18])
         assertEquals(3, data.hourlyIntervals.size)
         assertEquals(1263, data.h5600?.energyKcal)
-        // Energy slots are kcal x 128, each cut to whole kcal: 100, 200 and 300 are 0, 1 and 2.
-        assertEquals(3, data.h5600?.hourlyKcal?.get(18))
+        // Energy slots are kcal x 128, summed per hour before rounding: 100 + 200 + 300 is 4.69 kcal, shown as 5.
+        assertEquals(5, data.h5600?.hourlyKcal?.get(18))
     }
 
     /** Hour 23 had 179 steps before 18:00: yesterday's late slots must not count as today's. */
@@ -112,12 +112,25 @@ class H5600HealthDecoderTest {
     @Test
     fun readsWatchConditionFlagsForLifeLogAndActivityLog() {
         val head = header(steps = 0, energy = 0)
-        val condition = byteArrayOf(0x28, 0x06, 0x1A, 0, 0, 0xFA.toByte(), 0, 0, 5, 1)
+        // Workouts waiting (byte 7 is 1) and LifeLog waiting (byte 9).
+        val condition = byteArrayOf(0x28, 0x06, 0x1A, 0, 0, 0xFA.toByte(), 0, 1, 0, 1)
 
         val data = H5600HealthDecoder.decode(notifications(head), emptyMap(), zone, watchCondition = condition)
 
         assertEquals(true, data?.h5600?.lifeLogPending)
         assertEquals(true, data?.h5600?.activityLogPending)
+    }
+
+    @Test
+    fun byteEightAloneIsNoWaitingWorkout() {
+        val head = header(steps = 0, energy = 0)
+        // Byte 8 is 04 while a workout runs on the watch; nothing is waiting.
+        val running = byteArrayOf(0x28, 0x06, 0x1A, 0, 0, 0xFA.toByte(), 0, 0, 4, 0)
+
+        val data = H5600HealthDecoder.decode(notifications(head), emptyMap(), zone, watchCondition = running)
+
+        assertEquals(false, data?.h5600?.lifeLogPending)
+        assertEquals(false, data?.h5600?.activityLogPending)
     }
 
     @Test
@@ -172,5 +185,76 @@ class H5600HealthDecoderTest {
         val slots = H5600HealthDecoder.decode(notifications(header(0, 0), f), mapOf(0x52 to f.size), zone)!!.h5600!!.heartRateSlots
         assertEquals(listOf(null, null, 0, 25, 50, 75, 100), slots.map { it.reliability })
         assertEquals(List(7) { 80 }, slots.map { it.bpm })
+    }
+
+    /** A read at [utc] (year-2000, month, day, hour, minute) with [count] step slots of 10 and energy slots of 1 kcal. */
+    private fun evenRead(
+        utc: ByteArray,
+        count: Int,
+        zone: ZoneId,
+    ) = H5600HealthDecoder.decode(
+        notifications(
+            header(steps = 0, energy = 0, utc = utc),
+            frame(0x50, List(count) { record(10) }),
+            frame(0x51, List(count) { record(128, 0) }),
+        ),
+        mapOf(0x50 to count * 4 + 5, 0x51 to count * 4 + 5),
+        zone,
+    )!!
+
+    /** Last read 21:40, next 07:10 (a night without reads, Amsterdam): the read's 114 slots reach back to 21:45 the day before. */
+    @Test
+    fun theFirstReadAfterMidnightKeepsYesterdaysLateSlotsAsTheirOwnHours() {
+        val ams = ZoneId.of("Europe/Amsterdam")
+        // 2026-12-09 06:10 UTC is 07:10 CET.
+        val data = evenRead(byteArrayOf(26, 12, 9, 6, 10), 114, ams)
+        assertEquals(LocalDateTime.of(2026, 12, 9, 7, 10), data.timestamp)
+        assertEquals(870, data.hourlyByHour.filterNotNull().sum())
+        val earlier = data.h5600!!.earlierHours
+        val day = java.time.LocalDate.of(2026, 12, 8)
+        assertEquals(listOf(day to 21, day to 22, day to 23), earlier.map { it.date to it.hour })
+        assertEquals(listOf(30, 120, 120), earlier.map { it.steps })
+        assertEquals(listOf(3, 12, 12), earlier.map { it.kcal })
+    }
+
+    /** A read just after midnight: the slots before 00:00 go to the day before's hour 23, not today's. */
+    @Test
+    fun aReadAtTenPastMidnightSplitsItsSlotsOverTwoDays() {
+        val ams = ZoneId.of("Europe/Amsterdam")
+        // 2026-12-08 23:10 UTC is 00:10 CET on 12-09: slots at 00:10, 00:05, 00:00 today, 23:55, 23:50, 23:45 the day before.
+        val data = evenRead(byteArrayOf(26, 12, 8, 23, 10), 6, ams)
+        assertEquals(30, data.hourlyByHour[0])
+        assertNull(data.hourlyByHour[23])
+        val e = data.h5600!!.earlierHours.single()
+        assertEquals(java.time.LocalDate.of(2026, 12, 8), e.date)
+        assertEquals(23, e.hour)
+        assertEquals(30, e.steps)
+        assertEquals(3, e.kcal)
+    }
+
+    /** The night of the autumn change (25 October 2026, Amsterdam): the repeated hour 02 has 24 slots. */
+    @Test
+    fun anOvernightGapOverTheAutumnChange() {
+        val ams = ZoneId.of("Europe/Amsterdam")
+        // 2026-10-25 06:10 UTC is 07:10 CET; 126 slots reach back to 19:45 UTC on 10-24, 21:45 CEST.
+        val data = evenRead(byteArrayOf(26, 10, 25, 6, 10), 126, ams)
+        assertEquals(240, data.hourlyByHour[2])
+        val earlier = data.h5600!!.earlierHours
+        assertEquals(listOf(21, 22, 23), earlier.map { it.hour })
+        assertEquals(listOf(30, 120, 120), earlier.map { it.steps })
+        assertEquals(1260, data.hourlyByHour.filterNotNull().sum() + earlier.sumOf { it.steps!! })
+    }
+
+    /** The night of the spring change (28 March 2027, Amsterdam): no hour 02, every slot kept on its own day. */
+    @Test
+    fun anOvernightGapOverTheSpringChange() {
+        val ams = ZoneId.of("Europe/Amsterdam")
+        // 2027-03-28 05:10 UTC is 07:10 CEST; 114 slots reach back to 19:45 UTC on 03-27, 20:45 CET.
+        val data = evenRead(byteArrayOf(27, 3, 28, 5, 10), 114, ams)
+        assertNull(data.hourlyByHour[2])
+        val earlier = data.h5600!!.earlierHours
+        assertEquals(listOf(20, 21, 22, 23), earlier.map { it.hour })
+        assertEquals(listOf(30, 120, 120, 120), earlier.map { it.steps })
+        assertEquals(1140, data.hourlyByHour.filterNotNull().sum() + earlier.sumOf { it.steps!! })
     }
 }

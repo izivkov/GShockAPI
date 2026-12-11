@@ -10,6 +10,7 @@ import org.avmedia.gshockapi.io.H5600Channel
 import org.avmedia.gshockapi.io.H5600HealthIO
 import org.avmedia.gshockapi.io.H5600WorkoutIO
 import org.avmedia.gshockapi.io.RawSettingIO
+import org.avmedia.gshockapi.io.RunLocationFrames
 import org.avmedia.gshockapi.io.TideTransferIO
 import org.avmedia.gshockapi.model.StepCounterData
 
@@ -24,9 +25,9 @@ import org.avmedia.gshockapi.model.StepCounterData
 object H5600Protocol : StandardProtocol() {
     /**
      * Codes the watch sends on its own and that are handled at any time, also in the middle of a transfer: the connection check `49`,
-     * the setup notice `47`, the time manager `39` and the notification manager `3D`.
+     * the setup notice `47`, the time manager `39`, the notification manager `3D` and the workout's phone distance `48`.
      */
-    val UNSOLICITED_ALWAYS: Set<Int> = setOf(ConnectionKeepAlive.CHECK, ConnectionKeepAlive.SETUP, 0x39, 0x3D)
+    val UNSOLICITED_ALWAYS: Set<Int> = setOf(ConnectionKeepAlive.CHECK, ConnectionKeepAlive.SETUP, 0x39, 0x3D, RunLocationFrames.CODE)
 
     override fun extractKey(data: String): Int? {
         // The watch's own connection check and setup notices are answered even in the middle of a transfer.
@@ -59,6 +60,7 @@ object H5600Protocol : StandardProtocol() {
                         ConnectionKeepAlive.CHECK to ConnectionKeepAlive::onCheck,
                         ConnectionKeepAlive.SETUP to ConnectionKeepAlive::onSetup,
                         0x3D to NotificationGate::onManager,
+                        RunLocationFrames.CODE to RunLocationFrames::onReceived,
                         0x3A to ConnectionSetup::on3a,
                         0x3B to ConnectionSetup::on3b,
                         H5600Channel.DRSP.key to {

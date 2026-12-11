@@ -1,12 +1,14 @@
 package org.avmedia.gshockapi.io
 
+private const val INTERVAL_TIMER_NAME = "Interval timer"
+
 /** Activity codes of the settings (not the codes of the workout log). */
 object ActivityNames {
     private val NAMES =
         mapOf(
             1 to "Running", 2 to "Walking", 3 to "Biking", 4 to "Treadmill running", 5 to "Treadmill walking", 6 to "Gym",
             7 to "Pool", 8 to "Open water", 9 to "Trail running", 10 to "Motion sensor running", 11 to "Motion sensor walking",
-            12 to "Trekking", 13 to "Other", 14 to "Interval timer", 15 to "Fast walking", 16 to "Interval walking",
+            12 to "Trekking", 13 to "Other", 14 to INTERVAL_TIMER_NAME, 15 to "Fast walking", 16 to "Interval walking",
             17 to "Motion sensor fast walking", 18 to "Motion sensor interval walking",
         )
 
@@ -25,7 +27,7 @@ object ActivityModels {
 
     private val OFFERED: Map<String, List<Int>> = mapOf(H5600 to listOf(1, 2, 6, 14))
     private val NAMES: Map<String, Map<Int, String>> =
-        mapOf(H5600 to mapOf(1 to "Running", 2 to "Walking", 6 to "Gym workout", 14 to "Interval timer"))
+        mapOf(H5600 to mapOf(1 to "Running", 2 to "Walking", 6 to "Gym workout", 14 to INTERVAL_TIMER_NAME))
 
     /** The codes offered for [family]; a family not in the table gets the general list. */
     fun offered(family: String?): List<Int> = OFFERED[family] ?: ActivityListCodec.ACTIVITIES
@@ -120,9 +122,25 @@ object ActivityListCodec {
     fun hex(frame: ByteArray): String = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
 }
 
-/** Activity screens (0x4E + activity): index 0 the activity, then per screen three items (main, sub 1, sub 2). Read only. */
+/**
+ * Items of the measurement screens 1 to 3 of one activity (0x4E + activity): `4E <activity> M1 S1a S1b M2 S2a S2b M3 S3a
+ * S3b`, 11 bytes. Per screen three areas: main ([MAIN]), sub 1 ([SUB1]), sub 2 ([SUB2]); the item of screen s (0 to 2)
+ * and area a is at frame byte 2 + 3 * s + a. Read request `4E <activity>`. Written whole as read with only the item bytes
+ * changed ([BYTES]). The DW-H5600 and GBX-H5600 show two areas: sub 2 is always 00 there and is sent back as read.
+ * Checked on a GBX-H5600: an item written on running screen 1 is kept (read back).
+ */
 object ActivityFaceCodec {
     const val CODE = 0x4E
+    const val SCREENS = 3
+    const val MAIN = 0
+    const val SUB1 = 1
+    const val SUB2 = 2
+
+    /** Code, activity and nine item bytes. */
+    const val LENGTH = 11
+
+    /** The frame bytes a write may change: the nine items. */
+    val BYTES: Set<Int> = (2 until LENGTH).toSet()
 
     val ITEMS: Map<Int, String> =
         mapOf(
@@ -142,6 +160,137 @@ object ActivityFaceCodec {
     }
 
     fun itemName(code: Int): String = ITEMS[code] ?: "Item $code"
+
+    fun request(activity: Int): ByteArray = byteArrayOf(CODE.toByte(), activity.toByte())
+
+    /** True for the full layout of [activity]: code, activity and at least the nine item bytes. */
+    fun layoutOk(
+        frame: ByteArray,
+        activity: Int,
+    ): Boolean = frame.size >= LENGTH && frame[0] == CODE.toByte() && (frame[1].toInt() and 0xFF) == activity
+
+    /** Frame byte of screen [screen] (0 to 2), area [area] (0 to 2). */
+    fun offset(
+        screen: Int,
+        area: Int,
+    ): Int = 2 + 3 * screen + area
+
+    /**
+     * [frame] with every item set from [items] (per screen its three areas, as [parse] gives them); bytes after the nine
+     * items stay. Null when the frame is not the full layout of [activity] or an item is not a known code.
+     */
+    fun encode(
+        frame: ByteArray,
+        activity: Int,
+        items: List<List<Int>>,
+    ): ByteArray? {
+        if (!layoutOk(frame, activity) || items.size != SCREENS || items.any { it.size != 3 }) return null
+        if (items.flatten().any { it !in ITEMS }) return null
+        val out = frame.copyOf()
+        for (s in 0 until SCREENS) for (a in MAIN..SUB2) out[offset(s, a)] = items[s][a].toByte()
+        return out
+    }
+
+    /** [frame] with one item changed; null as for [encode]. */
+    fun withItem(
+        frame: ByteArray,
+        activity: Int,
+        screen: Int,
+        area: Int,
+        item: Int,
+    ): ByteArray? {
+        if (!layoutOk(frame, activity) || screen !in 0 until SCREENS || area !in MAIN..SUB2) return null
+        val items = parse(frame, activity)?.take(SCREENS) ?: return null
+        val changed = items.mapIndexed { s, row -> if (s == screen) row.toMutableList().also { it[area] = item } else row }
+        return encode(frame, activity, changed)
+    }
+}
+
+/**
+ * The screens of one activity in the order the watch shows them during a workout (0x58 + activity): `58 <activity> w0
+ * ... w8`, nine slots, the used ones first, then 00. Read request `58 <activity>`. Written whole as read with only the
+ * slots changed ([BYTES]); bytes after the slots stay. Slot 0 is fixed: [INTERVAL_TIMER] for the interval timer, else
+ * measurement screen 1. The DW-H5600 and GBX-H5600 show at most [MAX_USED] screens (their manual). Checked on a
+ * GBX-H5600: screens added, removed and moved on running are kept (read back).
+ */
+object ActivityScreenListCodec {
+    const val CODE = 0x58
+    const val SLOTS = 9
+    const val MAX_USED = 7
+
+    const val MEASUREMENT_1 = 0x01
+    const val MEASUREMENT_2 = 0x02
+    const val MEASUREMENT_3 = 0x03
+    const val CURRENT_TIME = 0x04
+    const val HEART_RATE = 0x05
+    const val ALMANAC = 0x09
+    const val INTERVAL_TIMER = 0x0B
+
+    /** The frame bytes a write may change: the nine slots. */
+    val BYTES: Set<Int> = (2 until 2 + SLOTS).toSet()
+
+    val NAMES: Map<Int, String> =
+        linkedMapOf(
+            0x01 to "Measurement screen 1",
+            0x02 to "Measurement screen 2",
+            0x03 to "Measurement screen 3",
+            0x04 to "Current time",
+            0x05 to "Heart rate",
+            0x06 to "Altimeter",
+            0x07 to "Barometer",
+            0x08 to "Compass",
+            0x09 to "Almanac",
+            0x0A to "Altitude navigation",
+            0x0B to INTERVAL_TIMER_NAME,
+        )
+
+    fun name(code: Int): String = NAMES[code] ?: "0x%02X".format(code)
+
+    fun request(activity: Int): ByteArray = byteArrayOf(CODE.toByte(), activity.toByte())
+
+    /** The fixed first screen of [activity]: the interval timer screen for the interval timer, else measurement screen 1. */
+    fun first(activity: Int): Int = if (activity == ActivityItemCodec.INTERVAL_TIMER) INTERVAL_TIMER else MEASUREMENT_1
+
+    /** True for the layout of [activity]: code, activity and the nine slots. */
+    fun layoutOk(
+        frame: ByteArray,
+        activity: Int,
+    ): Boolean = frame.size >= 2 + SLOTS && frame[0] == CODE.toByte() && (frame[1].toInt() and 0xFF) == activity
+
+    /** The screens in the watch's order (empty slots left out); null when it is no full answer for [activity]. */
+    fun parse(
+        frame: ByteArray,
+        activity: Int,
+    ): List<Int>? {
+        if (!layoutOk(frame, activity)) return null
+        return (2 until 2 + SLOTS).map { frame[it].toInt() and 0xFF }.filter { it != 0 }
+    }
+
+    /** Why [screens] may not be written for [activity], null when they may: the fixed first, each once, known codes, at most [MAX_USED]. */
+    fun refusal(
+        activity: Int,
+        screens: List<Int>,
+    ): String? =
+        when {
+            screens.isEmpty() -> "no screen"
+            screens.first() != first(activity) -> "${name(first(activity))} must be first"
+            screens.size > MAX_USED -> "at most $MAX_USED screens"
+            screens.toSet().size != screens.size -> "a screen twice"
+            screens.any { it !in NAMES } -> "unknown screen " + "0x%02X".format(screens.first { it !in NAMES })
+            else -> null
+        }
+
+    /** [frame] with its slots set to [screens] from slot 0 and 00 after them; bytes after the slots stay. Null when refused. */
+    fun encode(
+        frame: ByteArray,
+        activity: Int,
+        screens: List<Int>,
+    ): ByteArray? {
+        if (!layoutOk(frame, activity) || refusal(activity, screens) != null) return null
+        val out = frame.copyOf()
+        for (i in 0 until SLOTS) out[2 + i] = (screens.getOrNull(i) ?: 0).toByte()
+        return out
+    }
 }
 
 /**
@@ -429,6 +578,8 @@ object HeartRateFlagsCodec {
  * The distance alert is kept on Running and Walking only. The altitude alert is stored on Running and Walking, but the
  * DW-H5600 has no altimeter and its menu lists only calories, time and distance. The on/off of all alerts of an activity
  * is [RunMeasurementCodec.withTrainingAlerts].
+ *
+ * The frame is only reached through the wrapper ([ActivityItemCodec]): a GBX-H5600 refuses a bare 0x55 read (status 81).
  */
 object TrainingAlertCodec {
     const val CODE = 0x55
