@@ -261,6 +261,7 @@ $dokka.location:org.avmedia.gshockapi.io/H5600HealthDecoder///PointingToDeclarat
 $dokka.location:org.avmedia.gshockapi.io/H5600HealthDecoder/CLOSED_DAY_BYTES/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-health-decoder/-c-l-o-s-e-d_-d-a-y_-b-y-t-e-s.html
 $dokka.location:org.avmedia.gshockapi.io/H5600HealthDecoder/HR_RELIABILITY_STEPS/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-health-decoder/-h-r_-r-e-l-i-a-b-i-l-i-t-y_-s-t-e-p-s.html
 $dokka.location:org.avmedia.gshockapi.io/H5600HealthDecoder/HR_SLOT_MINUTES/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-health-decoder/-h-r_-s-l-o-t_-m-i-n-u-t-e-s.html
+$dokka.location:org.avmedia.gshockapi.io/H5600HealthDecoder/announcedLine/#kotlin.collections.Map[kotlin.Int,kotlin.Int]#kotlin.collections.Set[kotlin.Int]#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-health-decoder/announced-line.html
 $dokka.location:org.avmedia.gshockapi.io/H5600HealthDecoder/checksumFailure/#kotlin.collections.List[kotlin.ByteArray]#kotlin.collections.Map[kotlin.Int,kotlin.Int]/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-health-decoder/checksum-failure.html
 $dokka.location:org.avmedia.gshockapi.io/H5600HealthDecoder/closedDays/#kotlin.ByteArray?/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-health-decoder/closed-days.html
 $dokka.location:org.avmedia.gshockapi.io/H5600HealthDecoder/decode/#kotlin.collections.List[kotlin.ByteArray]#kotlin.collections.Map[kotlin.Int,kotlin.Int]#java.time.ZoneId#kotlin.Int?#kotlin.ByteArray?/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-health-decoder/decode.html
@@ -280,14 +281,21 @@ $dokka.location:org.avmedia.gshockapi.io/H5600HealthIO/status/#/PointingToDeclar
 $dokka.location:org.avmedia.gshockapi.io/H5600HealthIO/workoutsFirst/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-health-i-o/workouts-first.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion///PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/index.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/ECHO_REPLY_COMMANDS/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/-e-c-h-o_-r-e-p-l-y_-c-o-m-m-a-n-d-s.html
+$dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/REASON_BATTERY_LOW/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/-r-e-a-s-o-n_-b-a-t-t-e-r-y_-l-o-w.html
+$dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/REASON_BUSY/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/-r-e-a-s-o-n_-b-u-s-y.html
+$dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/REASON_TOO_COLD/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/-r-e-a-s-o-n_-t-o-o_-c-o-l-d.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/SETUP_COMMANDS/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/-s-e-t-u-p_-c-o-m-m-a-n-d-s.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/START/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/-s-t-a-r-t.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/channelOf/#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/channel-of.html
+$dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/notReadyReason/#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/not-ready-reason.html
+$dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync.Companion/reasonText/#kotlin.Int/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-companion/reason-text.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync///PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/index.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync/H5600LifeLogSync/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/-h5600-life-log-sync.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync/isFinished/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/is-finished.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync/isPolling/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/is-polling.html
+$dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync/isTransferring/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/is-transferring.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync/onMessage/#org.avmedia.gshockapi.io.H5600Channel#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/on-message.html
+$dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync/refusedReason/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/refused-reason.html
 $dokka.location:org.avmedia.gshockapi.io/H5600LifeLogSync/start/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-life-log-sync/start.html
 $dokka.location:org.avmedia.gshockapi.io/H5600SettingsIO///PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-settings-i-o/index.html
 $dokka.location:org.avmedia.gshockapi.io/H5600SettingsIO/BASIC_SETTINGS_CODE/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-h5600-settings-i-o/-b-a-s-i-c_-s-e-t-t-i-n-g-s_-c-o-d-e.html
@@ -401,6 +409,7 @@ $dokka.location:org.avmedia.gshockapi.io/IO/request/#kotlin.String/PointingToDec
 $dokka.location:org.avmedia.gshockapi.io/IO/writeChecked/#org.avmedia.gshockapi.ble.GetSetMode#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-i-o/write-checked.html
 $dokka.location:org.avmedia.gshockapi.io/IO/writeCmd/#org.avmedia.gshockapi.ble.GetSetMode#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-i-o/write-cmd.html
 $dokka.location:org.avmedia.gshockapi.io/IO/writeCmd/#org.avmedia.gshockapi.ble.GetSetMode#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-i-o/write-cmd.html
+$dokka.location:org.avmedia.gshockapi.io/IO/writeResult/#org.avmedia.gshockapi.ble.GetSetMode#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-i-o/write-result.html
 $dokka.location:org.avmedia.gshockapi.io/IOFunctional///PointingToDeclaration/api/org.avmedia.gshockapi.io/-i-o-functional/index.html
 $dokka.location:org.avmedia.gshockapi.io/IOFunctional/toCasioCmd/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-i-o-functional/to-casio-cmd.html
 $dokka.location:org.avmedia.gshockapi.io/LengthUnit.Companion///PointingToDeclaration/api/org.avmedia.gshockapi.io/-length-unit/-companion/index.html
@@ -424,6 +433,9 @@ $dokka.location:org.avmedia.gshockapi.io/LightSettingsCodec/withAutoLight/#kotli
 $dokka.location:org.avmedia.gshockapi.io/LightSettingsCodec/withDuration/#kotlin.ByteArray#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-light-settings-codec/with-duration.html
 $dokka.location:org.avmedia.gshockapi.io/MtgB1000TimeIO///PointingToDeclaration/api/org.avmedia.gshockapi.io/-mtg-b1000-time-i-o/index.html
 $dokka.location:org.avmedia.gshockapi.io/MtgB1000TimeIO/setSecondDial/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-mtg-b1000-time-i-o/set-second-dial.html
+$dokka.location:org.avmedia.gshockapi.io/NotReadyAnswers///PointingToDeclaration/api/org.avmedia.gshockapi.io/-not-ready-answers/index.html
+$dokka.location:org.avmedia.gshockapi.io/NotReadyAnswers/NotReadyAnswers/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-not-ready-answers/-not-ready-answers.html
+$dokka.location:org.avmedia.gshockapi.io/NotReadyAnswers/line/#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-not-ready-answers/line.html
 $dokka.location:org.avmedia.gshockapi.io/NotificationManagerCodec.Setting///PointingToDeclaration/api/org.avmedia.gshockapi.io/-notification-manager-codec/-setting/index.html
 $dokka.location:org.avmedia.gshockapi.io/NotificationManagerCodec.Setting/Setting/#kotlin.Int#kotlin.Int#kotlin.Int?/PointingToDeclaration/api/org.avmedia.gshockapi.io/-notification-manager-codec/-setting/-setting.html
 $dokka.location:org.avmedia.gshockapi.io/NotificationManagerCodec.Setting/language/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-notification-manager-codec/-setting/language.html
@@ -582,6 +594,7 @@ $dokka.location:org.avmedia.gshockapi.io/RawSettingIO/settleMs/#/PointingToDecla
 $dokka.location:org.avmedia.gshockapi.io/RawSettingIO/tryTimeoutMs/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-raw-setting-i-o/try-timeout-ms.html
 $dokka.location:org.avmedia.gshockapi.io/RawSettingIO/withLock/#kotlin.Int#kotlin.coroutines.SuspendFunction0[TypeParam(bounds=[kotlin.Any?])]/PointingToDeclaration/api/org.avmedia.gshockapi.io/-raw-setting-i-o/with-lock.html
 $dokka.location:org.avmedia.gshockapi.io/RawSettingIO/write/#kotlin.IntArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-raw-setting-i-o/write.html
+$dokka.location:org.avmedia.gshockapi.io/RawSettingIO/writeWords/#org.avmedia.gshockapi.casio.WriteResult/PointingToDeclaration/api/org.avmedia.gshockapi.io/-raw-setting-i-o/write-words.html
 $dokka.location:org.avmedia.gshockapi.io/RunActionsIO///PointingToDeclaration/api/org.avmedia.gshockapi.io/-run-actions-i-o/index.html
 $dokka.location:org.avmedia.gshockapi.io/RunActionsIO/onReceived/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-run-actions-i-o/on-received.html
 $dokka.location:org.avmedia.gshockapi.io/RunActionsIO/request/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-run-actions-i-o/request.html
@@ -622,6 +635,8 @@ $dokka.location:org.avmedia.gshockapi.io/RunMeasurementCodec/withLapDistance/#ko
 $dokka.location:org.avmedia.gshockapi.io/RunMeasurementCodec/withLapScreen/#kotlin.ByteArray#kotlin.Int/PointingToDeclaration/api/org.avmedia.gshockapi.io/-run-measurement-codec/with-lap-screen.html
 $dokka.location:org.avmedia.gshockapi.io/RunMeasurementCodec/withPhoneLocation/#kotlin.ByteArray#kotlin.Boolean/PointingToDeclaration/api/org.avmedia.gshockapi.io/-run-measurement-codec/with-phone-location.html
 $dokka.location:org.avmedia.gshockapi.io/RunMeasurementCodec/withTrainingAlerts/#kotlin.ByteArray#kotlin.Boolean/PointingToDeclaration/api/org.avmedia.gshockapi.io/-run-measurement-codec/with-training-alerts.html
+$dokka.location:org.avmedia.gshockapi.io/SafeSettingWrite.Companion///PointingToDeclaration/api/org.avmedia.gshockapi.io/-safe-setting-write/-companion/index.html
+$dokka.location:org.avmedia.gshockapi.io/SafeSettingWrite.Companion/REFUSED/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-safe-setting-write/-companion/-r-e-f-u-s-e-d.html
 $dokka.location:org.avmedia.gshockapi.io/SafeSettingWrite///PointingToDeclaration/api/org.avmedia.gshockapi.io/-safe-setting-write/index.html
 $dokka.location:org.avmedia.gshockapi.io/SafeSettingWrite/SafeSettingWrite/#kotlin.coroutines.SuspendFunction1[kotlin.Int,kotlin.ByteArray?]#kotlin.coroutines.SuspendFunction1[kotlin.ByteArray,kotlin.Unit]#kotlin.coroutines.SuspendFunction0[kotlin.Unit]/PointingToDeclaration/api/org.avmedia.gshockapi.io/-safe-setting-write/-safe-setting-write.html
 $dokka.location:org.avmedia.gshockapi.io/SafeSettingWrite/update/#kotlin.Int#kotlin.collections.Set[kotlin.Int]#kotlin.Function2[kotlin.ByteArray,kotlin.ByteArray,kotlin.ByteArray]#kotlin.Function2[kotlin.ByteArray,kotlin.ByteArray,kotlin.Boolean]#kotlin.Function1[kotlin.ByteArray,kotlin.ByteArray?]/PointingToDeclaration/api/org.avmedia.gshockapi.io/-safe-setting-write/update.html
@@ -630,6 +645,7 @@ $dokka.location:org.avmedia.gshockapi.io/SettingLink///PointingToDeclaration/ap
 $dokka.location:org.avmedia.gshockapi.io/SettingLink/sendChecked/#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-setting-link/send-checked.html
 $dokka.location:org.avmedia.gshockapi.io/SettingLink/sendPacket/#kotlin.IntArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-setting-link/send-packet.html
 $dokka.location:org.avmedia.gshockapi.io/SettingLink/sendRequest/#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-setting-link/send-request.html
+$dokka.location:org.avmedia.gshockapi.io/SettingLink/sendResult/#kotlin.ByteArray/PointingToDeclaration/api/org.avmedia.gshockapi.io/-setting-link/send-result.html
 $dokka.location:org.avmedia.gshockapi.io/SettingWriteResult.Done///PointingToDeclaration/api/org.avmedia.gshockapi.io/-setting-write-result/-done/index.html
 $dokka.location:org.avmedia.gshockapi.io/SettingWriteResult.Failed///PointingToDeclaration/api/org.avmedia.gshockapi.io/-setting-write-result/-failed/index.html
 $dokka.location:org.avmedia.gshockapi.io/SettingWriteResult.Failed/Failed/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-setting-write-result/-failed/-failed.html
@@ -1114,7 +1130,8 @@ $dokka.location:org.avmedia.gshockapi.io/WorldCitiesIOFunctional///PointingToDec
 $dokka.location:org.avmedia.gshockapi.io/WorldCitiesIOFunctional/encodeAndPad/#kotlin.String#kotlin.Int/PointingToDeclaration/api/org.avmedia.gshockapi.io/-world-cities-i-o-functional/encode-and-pad.html
 $dokka.location:org.avmedia.gshockapi.io/WorldCitiesIOFunctional/parseCity/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-world-cities-i-o-functional/parse-city.html
 $dokka.location:org.avmedia.gshockapi.io/WriteNotConfirmed///PointingToDeclaration/api/org.avmedia.gshockapi.io/-write-not-confirmed/index.html
-$dokka.location:org.avmedia.gshockapi.io/WriteNotConfirmed/WriteNotConfirmed/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-write-not-confirmed/-write-not-confirmed.html
+$dokka.location:org.avmedia.gshockapi.io/WriteNotConfirmed/WriteNotConfirmed/#kotlin.String#kotlin.Int?/PointingToDeclaration/api/org.avmedia.gshockapi.io/-write-not-confirmed/-write-not-confirmed.html
+$dokka.location:org.avmedia.gshockapi.io/WriteNotConfirmed/status/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-write-not-confirmed/status.html
 $dokka.location:org.avmedia.gshockapi.log////PointingToDeclaration/api/org.avmedia.gshockapi.log/index.html
 $dokka.location:org.avmedia.gshockapi.log/LibraryLog.Source.Health///PointingToDeclaration/{"org.jetbrains.dokka.links.EnumEntryDRIExtra":{"key":"org.jetbrains.dokka.links.EnumEntryDRIExtra"}}api/org.avmedia.gshockapi.log/-library-log/-source/-health/index.html
 $dokka.location:org.avmedia.gshockapi.log/LibraryLog.Source.Watch///PointingToDeclaration/{"org.jetbrains.dokka.links.EnumEntryDRIExtra":{"key":"org.jetbrains.dokka.links.EnumEntryDRIExtra"}}api/org.avmedia.gshockapi.log/-library-log/-source/-watch/index.html
@@ -1359,9 +1376,13 @@ $dokka.location:org.avmedia.gshockapi.model/StairsRecord/down/#/PointingToDeclar
 $dokka.location:org.avmedia.gshockapi.model/StairsRecord/time/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-stairs-record/time.html
 $dokka.location:org.avmedia.gshockapi.model/StairsRecord/up/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-stairs-record/up.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData.Companion///PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/-companion/index.html
+$dokka.location:org.avmedia.gshockapi.model/StepCounterData.Companion/NEXT_LINK_BUSY/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/-companion/-n-e-x-t_-l-i-n-k_-b-u-s-y.html
+$dokka.location:org.avmedia.gshockapi.model/StepCounterData.Companion/NEXT_LINK_DROPPED/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/-companion/-n-e-x-t_-l-i-n-k_-d-r-o-p-p-e-d.html
+$dokka.location:org.avmedia.gshockapi.model/StepCounterData.Companion/NEXT_LINK_NO_SETUP/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/-companion/-n-e-x-t_-l-i-n-k_-n-o_-s-e-t-u-p.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData.Companion/unavailable/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/-companion/unavailable.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData///PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/index.html
-$dokka.location:org.avmedia.gshockapi.model/StepCounterData/StepCounterData/#java.time.LocalDateTime?#kotlin.Int?#kotlin.Int?#kotlin.Int?#kotlin.collections.List[kotlin.Int?]#kotlin.collections.List[kotlin.Int?]#kotlin.collections.List[kotlin.Int?]#kotlin.Int?#kotlin.Int?#kotlin.Int?#kotlin.Int?#kotlin.Int?#kotlin.collections.List[kotlin.IntArray]#kotlin.IntArray#kotlin.collections.List[kotlin.Int]#kotlin.collections.List[org.avmedia.gshockapi.model.ActivityPeriod]#kotlin.collections.List[kotlin.Int?]#kotlin.ByteArray?#kotlin.collections.List[kotlin.String]#org.avmedia.gshockapi.model.H5600HealthData?/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/-step-counter-data.html
+$dokka.location:org.avmedia.gshockapi.model/StepCounterData/StepCounterData/#java.time.LocalDateTime?#kotlin.Int?#kotlin.Int?#kotlin.Int?#kotlin.collections.List[kotlin.Int?]#kotlin.collections.List[kotlin.Int?]#kotlin.collections.List[kotlin.Int?]#kotlin.Int?#kotlin.Int?#kotlin.Int?#kotlin.Int?#kotlin.Int?#kotlin.collections.List[kotlin.IntArray]#kotlin.IntArray#kotlin.collections.List[kotlin.Int]#kotlin.collections.List[org.avmedia.gshockapi.model.ActivityPeriod]#kotlin.collections.List[kotlin.Int?]#kotlin.ByteArray?#kotlin.collections.List[kotlin.String]#org.avmedia.gshockapi.model.H5600HealthData?#kotlin.Boolean#kotlin.String?/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/-step-counter-data.html
+$dokka.location:org.avmedia.gshockapi.model/StepCounterData/atNextLink/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/at-next-link.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/bcdTotalSteps/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/bcd-total-steps.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/committedDistances/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/committed-distances.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/currentDaySteps/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/current-day-steps.html
@@ -1379,6 +1400,7 @@ $dokka.location:org.avmedia.gshockapi.model/StepCounterData/month/#/PointingToDe
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/pendingDistanceMeters/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/pending-distance-meters.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/pendingIntensity/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/pending-intensity.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/raw/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/raw.html
+$dokka.location:org.avmedia.gshockapi.model/StepCounterData/stoppedEarly/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/stopped-early.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/timestamp/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/timestamp.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/totalDistanceMeters/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/total-distance-meters.html
 $dokka.location:org.avmedia.gshockapi.model/StepCounterData/warnings/#/PointingToDeclaration/api/org.avmedia.gshockapi.model/-step-counter-data/warnings.html
