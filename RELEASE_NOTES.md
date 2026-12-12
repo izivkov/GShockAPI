@@ -1,8 +1,25 @@
+# GShockAPI Release Notes - v2.0.6
+
+## 🏃 DW-H5600 LifeLog & Sync Reliability (PR #18)
+- **Detailed LifeLog Announcement Diagnostics**: LifeLog sync attempts log section metadata announced by the watch (section order, lengths, unconfirmed sections, and end status, e.g. `"LifeLog announced: 00/20 50/64; not confirmed: 50; stalled"`).
+- **Official Setup Time Sequence**: Aligned setup sequence for watch kinds 0, 1, 9, and 10 with official Casio companion app behavior: writes leap seconds packet `0x25` (`25 18 18 17 20 01 01`), syncs time (`0x1D`, DST, `0x09`), and reads watch condition `0x28` upon time write completion.
+- **Improved Reconnection Stability**: Refactored connection attempt management (`ConnectionEnds`, `WaitForConnectionIO`). `WaitForConnectionIO` listens strictly to `ConnectionAttemptEnded` events to avoid ending reconnect waits prematurely on background connection drops.
+
+## 📡 GATT Status Propagation & Refused Write Handling
+- **Detailed GATT Error Reporting**: Refused GATT writes and write-result failures pass their exact numeric GATT status code to `WatchQueue` logs (e.g. `"request 13 failed: The watch refused the write (GATT status 3)"`).
+- **Safe Setting Read-Back Validation**: `RawSettingIO.writeWords` logs explicit status outcomes (`"confirmed"`, `"write refused (status 3)"`, or `"no write result"`); `SafeSettingWrite` validates setting updates via read-back verification.
+
+## 🧪 Build & Testing Robustness
+- **Unit Test Timeout Rules**: Added a 20-minute task timeout and per-test JUnit rules to terminate hanging tests early and prevent CI daemon stalls.
+
+---
+
 # GShockAPI Release Notes - v1.9.0
 
 ## 🏃 DW-H5600 LifeLog & Health Integration
 - **Full DW-H5600 LifeLog Sync**: Implemented full LifeLog health data sync protocol for the DW-H5600 series (`H5600HealthDecoder`, `H5600HealthIO`, `H5600LifeLogSync`).
-- **Rich Health Metrics**: Decodes daily total step count, daily step goal, 24-hour hourly step buckets, energy expenditure (kcal), heart rate summary (min, max, average BPM), recent heart rate samples, and breakdown of daily activity times (walking, running, cycling, active, and still seconds).
+- **Rich Health Metrics**: Decodes daily total step count, daily step goal, 24-hour hourly step buckets, energy expenditure (kcal), heart rate summary (min, max, average BPM), recent heart rate samples, and breakdown of daily activity times (walking, running, cycling, active, sitting, and still seconds).
+- **LifeLog Activity Field Semantics (Discussion #16)**: Renamed field 6 of `ActivitySeconds` to `stillSeconds` (representing stationary time with little/no movement, matching `0x10` status records in `0x56` LifeLog). Clarified `sittingSeconds` semantics ("Time Spent Sitting" in Casio schemas, evaluates to 0 on current watches). Retained `unnamedSeconds` as a deprecated alias.
 - **Self-Healing Sync & Fault Tolerance**: Added automatic retry mechanism (up to 3 attempts) and watchdog polling for missing or delayed watch responses during packet transfer. Real-time transfer status and diagnostics are exposed via `H5600HealthIO.status` and `lastError`.
 
 ## 🏋️ DW-H5600 Workout & Activity Session Tracking
@@ -46,6 +63,11 @@
 ## ⚡ Command Queueing & Thread-Safe Transactions
 - **Watch Queue Architecture**: Introduced `WatchQueue`, `CommandSpec`, `ConnectionSetup`, and `ConnectionKeepAlive` for robust BLE command queueing, connection verification (`InitCheck`), and notification subscriptions.
 - **Thread-Safe Setting Writes**: Implemented `WatchExchange` and `SafeSettingWrite` providing atomic, non-blocking read-modify-write transactions across all setting IO modules.
+
+## 📖 Architecture Documentation & CI Infrastructure
+- **Data Flow Guide**: Added [GShockAPI Data Flow Architecture Guide](docs/DATA_FLOW.md) detailing app coroutine dispatching, `WatchProtocol` key extraction, rate-limited write queues, and BLE GATT notification routing.
+- **GitHub Actions CI Workflow**: Added `.github/workflows/ci.yml` for automated `ktlintCheck` and Dokka HTML API documentation generation on push/PR, configured with `.nojekyll` for GitHub Pages.
+- **Dokka V2 Configuration**: Updated Gradle build scripts (`api/build.gradle.kts`) to Dokka V2 (`dokkaGenerateHtml`) while preserving handwritten markdown guides and diagrams across documentation builds.
 
 ## 🙏 Acknowledgments & Credits
 - **Community Contribution**: Special thanks to [ExcuseMi](https://github.com/ExcuseMi/CasioGShockSmartSync) for contributing code, reverse engineering, and research for DW-H5600 health, workout, sleep, and tide data/settings protocols as well as Oceanus OCW-S7000 support.
