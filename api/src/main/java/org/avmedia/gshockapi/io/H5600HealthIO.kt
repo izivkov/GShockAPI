@@ -383,9 +383,8 @@ object H5600HealthIO {
                 return AttemptOutcome(StepCounterData.unavailable(), restart = false)
             }
             Timber.i(
-                "H5600: decoded steps=${decoded.currentDaySteps} goal=$stepGoal " +
-                    "hours=${decoded.hourlyByHour.withIndex().filter { (it.value ?: 0) > 0 }.map { it.index }} " +
-                    "warnings=${decoded.warnings.size}",
+                "%snull", "H5600: decoded steps=${decoded.currentDaySteps} goal=$stepGoal " +
+                    "hours=${decoded.hourlyByHour.withIndex().filter { (it.value ?: 0) > 0 }.map { it.index }} ",
             )
             org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
                 "LifeLog read done: steps ${decoded.currentDaySteps} in %.1f s".format(

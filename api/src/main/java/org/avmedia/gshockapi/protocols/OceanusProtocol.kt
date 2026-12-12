@@ -19,6 +19,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Protocol for Oceanus analog watches such as the OCW-S400 (module 5728).
@@ -312,10 +313,10 @@ object OceanusIO : OceanusLink {
         val deferred = CompletableDeferred<ByteArray>()
         synchronized(this) { pending = Pending(request, deferred) }
         try {
-            if (withTimeoutOrNull(TIMEOUT_MS) { Connection.writeInOrder(GetSetMode.GET, request) } != true) {
+            if (withTimeoutOrNull(TIMEOUT_MS.milliseconds) { Connection.writeInOrder(GetSetMode.GET, request) } != true) {
                 throw OceanusSyncException("Read request not sent: ${Utils.fromByteArrayToHexStrWithSpaces(request)}")
             }
-            return withTimeoutOrNull(TIMEOUT_MS) { deferred.await() }
+            return withTimeoutOrNull(TIMEOUT_MS.milliseconds) { deferred.await() }
                 ?: throw OceanusSyncException("No reply to ${Utils.fromByteArrayToHexStrWithSpaces(request)}")
         } finally {
             synchronized(this) { if (pending?.reply === deferred) pending = null }
@@ -323,7 +324,7 @@ object OceanusIO : OceanusLink {
     }
 
     override suspend fun write(command: ByteArray) {
-        if (withTimeoutOrNull(TIMEOUT_MS) { Connection.writeInOrder(GetSetMode.SET, command) } != true) {
+        if (withTimeoutOrNull(TIMEOUT_MS.milliseconds) { Connection.writeInOrder(GetSetMode.SET, command) } != true) {
             throw OceanusSyncException("Write failed: ${Utils.fromByteArrayToHexStrWithSpaces(command)}")
         }
     }
