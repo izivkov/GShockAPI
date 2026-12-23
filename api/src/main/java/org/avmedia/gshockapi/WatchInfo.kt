@@ -455,6 +455,7 @@ data object WatchInfo {
                 findButtonUserDefined = true,
                 hasPowerSavingMode = false,
                 hasDoNotDisturb = true,
+                confirmsConnection = true,
             ),
             ModelInfo(
                 // Oceanus analog, single button (A). Supports pairing, time sync (following the
