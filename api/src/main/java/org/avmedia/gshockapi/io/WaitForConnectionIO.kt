@@ -92,6 +92,7 @@ object WaitForConnectionIO {
         } catch (timeout: TimeoutCancellationException) {
             Timber.e("Timed out waiting for GATT connection setup")
             Connection.breakWait()
+            ProgressEvents.onNext("ConnectionFailed", "Timed out waiting for watch connection")
             throw IllegalStateException("Timed out waiting for watch connection", timeout)
         } finally {
             synchronized(this) {

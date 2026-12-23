@@ -150,6 +150,8 @@ class GShockAPIMock(private val context: Context) : IGShockAPI {
         return 4 * 60
     }
 
+    override suspend fun chirp(times: Int): Boolean = true
+
     override fun setTimer(timerValue: Int) {
     }
 

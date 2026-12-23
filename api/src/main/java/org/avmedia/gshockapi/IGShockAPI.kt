@@ -182,6 +182,9 @@ interface IGShockAPI {
      */
     fun setTimer(timerValue: Int)
 
+    /** Makes the watch chirp [times] times (1 to 3). Returns false if the watch did not accept it. */
+    suspend fun chirp(times: Int = 1): Boolean
+
     /**
      * Retrieves internal application information from the watch.
      *

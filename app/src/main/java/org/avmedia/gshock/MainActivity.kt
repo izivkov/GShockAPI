@@ -30,6 +30,7 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.avmedia.gshock.ui.theme.GShockAPITheme
 import org.avmedia.gshockapi.AppNotification
@@ -516,6 +517,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Chirp test: sends 2 chirp commands to the watch. */
+    private suspend fun runChirpTest(viewModel: MainScreenViewModel) {
+        viewModel.addLog("--- Chirp Test ---")
+        runCatching {
+            viewModel.addLog("Sending chirp (2 times)...")
+            delay(200L)
+            val result = api.chirp(2)
+            viewModel.addLog("Chirp result: $result")
+        }.onFailure { error ->
+            viewModel.addLog("Chirp test failed: ${error.message}")
+            Timber.e(error, "Chirp test failed")
+        }
+    }
+
     private suspend fun runCommands(viewModel: MainScreenViewModel) {
         viewModel.addLog("Button pressed: ${api.getPressedButton()}")
         viewModel.addLog("Name returned: ${api.getWatchName()}")
@@ -523,6 +538,7 @@ class MainActivity : ComponentActivity() {
         viewModel.addLog("Battery Level: ${api.getBatteryLevel()}")
         viewModel.addLog("Timer: ${api.getTimer()}")
         viewModel.addLog("App Info: ${api.getAppInfo()}")
+        runChirpTest(viewModel)
 
         if (WatchInfo.hasHomeTime) {
             viewModel.addLog("Home Time: ${api.getHomeTime()}")

@@ -7,6 +7,9 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.avmedia.gshockapi.ble.Connection
 import org.avmedia.gshockapi.ble.GShockPairingManager
@@ -94,9 +97,16 @@ class GShockAPI(private val context: Context) : IGShockAPI {
 
     override suspend fun waitForConnection(deviceId: String?) {
         Connection.init(context)
-        val connectedStatus = WaitForConnectionIO.request(context, deviceId)
-        if (connectedStatus == "OK") {
-            init()
+        try {
+            val connectedStatus = WaitForConnectionIO.request(context, deviceId)
+            if (connectedStatus == "OK") {
+                init()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Timber.e(error, "Error or timeout waiting for watch connection")
+            ProgressEvents.onNext("ConnectionFailed", error.message)
         }
     }
 
@@ -162,6 +172,11 @@ class GShockAPI(private val context: Context) : IGShockAPI {
 
     private companion object {
         const val INITIALIZATION_REQUEST_TIMEOUT_MS = 3_000L
+        const val MAX_CHIRPS = 3
+        const val CHIRP_ON_MS = 300L
+        const val CHIRP_GAP_MS = 700L
+        val CHIRP_ON = byteArrayOf(0x01, 0x02)
+        val CHIRP_OFF = byteArrayOf(0x01, 0x00)
     }
 
     /**
@@ -422,6 +437,27 @@ class GShockAPI(private val context: Context) : IGShockAPI {
      */
     override suspend fun getStepSummary(): Int {
         return getStepCount(peek = false).currentDaySteps ?: 0
+    }
+
+    /**
+     * Makes the watch chirp, using the watch's "find me" command (0x01). Tried on a GA-B2100 only.
+     *
+     * @param times Number of chirps, 1 to 3. Values outside this range are limited to it.
+     * @return true if the watch accepted every chirp, false otherwise (for example, when not connected).
+     */
+    override suspend fun chirp(times: Int): Boolean {
+        val count = times.coerceIn(1, MAX_CHIRPS)
+        repeat(count) { index ->
+            if (!IO.writeChecked(GetSetMode.SET, CHIRP_ON)) return false
+            try {
+                delay(CHIRP_ON_MS)
+            } finally {
+                // Always switch "find me" off again, even if the caller is cancelled.
+                withContext(NonCancellable) { IO.writeChecked(GetSetMode.SET, CHIRP_OFF) }
+            }
+            if (index < count - 1) delay(CHIRP_GAP_MS)
+        }
+        return true
     }
 
     /**
