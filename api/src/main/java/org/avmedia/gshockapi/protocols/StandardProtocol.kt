@@ -35,6 +35,10 @@ open class StandardProtocol : WatchProtocol {
         return data
     }
 
+    override suspend fun onInitialized() {
+        if (WatchInfo.confirmsConnection) TimeAdjustmentIO.confirmConnection()
+    }
+
     override fun getWatchConditionRequest(): String {
         return "28"
     }

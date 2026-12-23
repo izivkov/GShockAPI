@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import com.google.gson.Gson
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import org.avmedia.gshockapi.WatchInfo
 import org.avmedia.gshockapi.ble.Connection
 import org.avmedia.gshockapi.ble.GetSetMode
@@ -163,6 +164,22 @@ object TimeAdjustmentIO {
         Connection.sendMessage("{ action: '$key'}")
         return deferred.await()
     }
+
+    /** Reads the BLE settings (0x11) and writes them back unchanged, as the official app does on connect. */
+    suspend fun confirmConnection() {
+        // Never write back what an earlier connection (perhaps another watch) sent.
+        CasioIsAutoTimeOriginalValue.value = ""
+        withTimeoutOrNull(CONFIRM_TIMEOUT_MS) { request() }
+        val settings = CasioIsAutoTimeOriginalValue.value
+        if (settings.isEmpty()) {
+            Timber.w("No BLE settings from the watch; connection not confirmed")
+            return
+        }
+        IO.writeCmd(GetSetMode.SET, Utils.toIntArray(settings).map { it.toByte() }.toByteArray())
+        Timber.i("BLE settings written back to confirm the connection: $settings")
+    }
+
+    private const val CONFIRM_TIMEOUT_MS = 3_000L
 
     fun set(settings: Settings) {
         val settingJson = Gson().toJson(settings)
