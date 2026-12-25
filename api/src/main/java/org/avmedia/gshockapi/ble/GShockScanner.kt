@@ -157,9 +157,11 @@ object GShockScanner {
                     .build()
             }
 
+        // This scan stays registered for as long as a watch is paired, so it must be cheap:
+        // LOW_LATENCY keeps the radio on all the time and the phone never reaches deep sleep.
         val settings =
             ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
                 .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
                 .build()
 
