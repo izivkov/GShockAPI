@@ -2,6 +2,7 @@
 
 package org.avmedia.gshockapi.ble
 
+import CachedIO
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothAdapter.getDefaultAdapter
@@ -16,10 +17,12 @@ import kotlinx.coroutines.launch
 import org.avmedia.gshockapi.DeviceInfo
 import org.avmedia.gshockapi.ProgressEvents
 import org.avmedia.gshockapi.WatchInfo
+import org.avmedia.gshockapi.casio.ConnectionSetup
 import org.avmedia.gshockapi.casio.MessageDispatcher
 import org.avmedia.gshockapi.casio.WatchLink
 import org.avmedia.gshockapi.casio.WatchTransport
 import org.avmedia.gshockapi.io.ButtonPressedIO
+import org.avmedia.gshockapi.io.H5600HealthIO
 import timber.log.Timber
 
 object Connection {
@@ -56,6 +59,118 @@ object Connection {
     /** Kept across manager re-creation: a fresh manager would otherwise drop every notification, `49 00` included. */
     @Volatile private var lastDataCallback: IDataReceived? = null
 
+    /** A link held open behind the active one. */
+    private class Parked(
+        val manager: IGShockManager,
+        val name: String,
+        val setup: ConnectionSetup.Snapshot,
+    )
+
+    private val parked = LinkedHashMap<String, Parked>()
+
+    @Volatile private var activeName = ""
+
+    @Volatile private var activeDeviceAddress = ""
+
+    /**
+     * Off (the default): one link at a time. On: connecting another watch keeps the connected one open ("parked").
+     * [WatchInfo] and every read and write belong to the one active link; [setActive] changes which one that is.
+     */
+    @Volatile var multipleConnections = false
+        set(value) {
+            field = value
+            if (!value) releaseParked()
+        }
+
+    /** The address of the watch that [WatchInfo] and the calls are about, null when there is none. */
+    fun activeAddress(): String? = activeDeviceAddress.takeIf { it.isNotEmpty() }
+
+    /** Every watch with a link open: the active one and the parked ones. */
+    @Synchronized
+    fun connectedAddresses(): Set<String> =
+        buildSet {
+            addAll(parked.keys)
+            if (isConnected()) activeAddress()?.let(::add)
+        }
+
+    /**
+     * Makes the connected watch [address] the active one. What was read from the watch before is forgotten, so read
+     * before writing anything that is merged with a read (the scratchpad, settings).
+     *
+     * False when there is no link to [address], or the active watch is in its setup or a transfer.
+     * Sends "ActiveWatchChanged" with the address.
+     */
+    @Synchronized
+    fun setActive(address: String): Boolean {
+        if (address == activeDeviceAddress && isConnected()) return true
+        val target = parked[address] ?: return false
+        if (ConnectionSetup.isRunning() || ConnectionSetup.busy()) return false
+
+        parkActive()
+        parked.remove(address)
+        target.manager.parked = false
+        target.manager.setDataCallback(lastDataCallback)
+        bleManager = target.manager
+        activeDeviceAddress = address
+        activeName = target.name
+
+        CachedIO.clearCache()
+        ButtonPressedIO.resetConnectionKind()
+        ConnectionSetup.restore(target.setup)
+        WatchInfo.setNameAndModel(target.name)
+        WatchInfo.setAddress(address)
+        ProgressEvents.onNext("ActiveWatchChanged", address)
+        return true
+    }
+
+    /** Closes the link to [address] only. */
+    @Synchronized
+    fun disconnect(address: String) {
+        val held = parked.remove(address)
+        if (held != null) {
+            held.manager.release()
+        } else if (address == activeDeviceAddress) {
+            releaseBleManager()
+        }
+    }
+
+    /** Takes the active link out of use: parked when it is up, released when it is not. */
+    @Synchronized
+    private fun parkActive() {
+        val current = bleManager ?: return
+        bleManager = null
+        WatchLink.queue.clear("Another watch became the active one.")
+        if (current.connectionState == ConnectionState.CONNECTED && activeDeviceAddress.isNotEmpty()) {
+            current.onParkedDrop = { dropParked(current) }
+            current.parked = true
+            parked[activeDeviceAddress] = Parked(current, activeName, ConnectionSetup.snapshot())
+        } else {
+            current.release()
+        }
+        activeDeviceAddress = ""
+        activeName = ""
+        // Whatever ran on that link stops here.
+        ConnectionSetup.onLinkLost()
+        H5600HealthIO.onLinkLost()
+    }
+
+    /** A parked link dropped. It is let go, so it cannot reconnect by itself and take over from the active watch. */
+    private fun dropParked(manager: IGShockManager) {
+        val address =
+            synchronized(this) {
+                parked.entries.firstOrNull { it.value.manager === manager }?.key?.also { parked.remove(it) }
+            } ?: return
+        manager.release()
+        ProgressEvents.onNext("ParkedDisconnect", address)
+    }
+
+    @Synchronized
+    private fun releaseParked() {
+        val held = parked.values.toList()
+        parked.clear()
+        held.forEach { it.manager.release() }
+    }
+
     fun isInitialized(): Boolean = bleManager != null
 
     @Synchronized
@@ -84,6 +199,8 @@ object Connection {
     private fun releaseBleManager() {
         val manager =
             synchronized(this) {
+                activeDeviceAddress = ""
+                activeName = ""
                 bleManager.also { bleManager = null }
             }
         if (manager != null) Timber.i("Releasing BLE manager; next connection will create a fresh manager")
@@ -93,9 +210,17 @@ object Connection {
 
     private suspend fun connectToDevice(device: BluetoothDevice): ConnectionResult =
         try {
+            synchronized(this) {
+                // Another watch is on the current manager: keep that link and connect on a new manager.
+                if (multipleConnections && activeDeviceAddress.isNotEmpty() && activeDeviceAddress != device.address) {
+                    parkActive()
+                }
+                activeDeviceAddress = device.address
+            }
             ButtonPressedIO.resetConnectionKind()
             requireBleManager().connect(device) { name, address ->
-                WatchInfo.setNameAndModel(name.trimEnd('\u0000'))
+                activeName = name.trimEnd('\u0000')
+                WatchInfo.setNameAndModel(activeName)
                 WatchInfo.setAddress(address)
                 Timber.i("onConnected() end")
             }
@@ -109,6 +234,7 @@ object Connection {
     }
 
     fun close() {
+        releaseParked()
         releaseBleManager()
     }
 
@@ -223,6 +349,15 @@ object Connection {
         getDefaultAdapter()
             ?.getRemoteDevice(address)
             ?.let { device ->
+                // Already held: no new link, only make it the active one and report it like a connection.
+                if (synchronized(this) { parked.containsKey(address) }) {
+                    if (setActive(address)) {
+                        ProgressEvents.onNext("ConnectionSetupComplete", device)
+                    } else {
+                        ProgressEvents.onNext("ApiError", "The other watch is busy. Try again.")
+                    }
+                    return
+                }
                 when (val result = connectToDevice(device)) {
                     is ConnectionResult.Error ->
                         ProgressEvents.onNext("ApiError", "Connection error: ${result.message}")

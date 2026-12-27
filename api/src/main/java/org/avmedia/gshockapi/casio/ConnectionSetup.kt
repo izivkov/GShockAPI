@@ -168,6 +168,19 @@ object ConnectionSetup {
         watchSetupDone = true
     }
 
+    /** What has to survive while another watch is the active one. */
+    internal data class Snapshot(val kind: Int?, val watchSetupDone: Boolean)
+
+    internal fun snapshot() = Snapshot(lastKind, watchSetupDone)
+
+    /** Back on a link that was set up before: the watch will not send its setup frames again. */
+    internal fun restore(snapshot: Snapshot) {
+        reset()
+        lastKind = snapshot.kind
+        watchSetupDone = snapshot.watchSetupDone
+        step = Step.DONE
+    }
+
     fun reset() {
         watchSetupDone = false
         lastKind = null

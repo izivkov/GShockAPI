@@ -70,6 +70,19 @@ interface GShock {
 
     fun close()
 
+    /**
+     * True while this link is held open behind the active one: its notifications are ignored, and its end does not
+     * touch the state shared with the active link.
+     */
+    var parked: Boolean
+        get() = false
+        set(_) {}
+
+    /** Called when a parked link drops. */
+    var onParkedDrop: () -> Unit
+        get() = {}
+        set(_) {}
+
     fun setDataCallback(dataCallback: IDataReceived?)
 
     /** The handler now installed (null when none). */
@@ -127,6 +140,8 @@ private class GShockManagerImpl(
     private var writeCharacteristicHolderConvoy: BluetoothGattCharacteristic? = null
 
     var dataReceivedCallback: IDataReceived? = null
+    @Volatile override var parked = false
+    @Volatile override var onParkedDrop: () -> Unit = {}
     private lateinit var device: BluetoothDevice
     override var connectionState = ConnectionState.DISCONNECTED
     private lateinit var onConnected: OnConnectedType
@@ -187,9 +202,10 @@ private class GShockManagerImpl(
     }
 
     private fun registerNotifications() {
-        for (char in notifiableCharacteristics) {
-            if (!org.avmedia.gshockapi.casio.NotificationSubscriptions.claim(char.uuid)) continue
+        // Deduplicated per manager: a set shared by all links would leave a second link without subscriptions.
+        for (char in notifiableCharacteristics.distinctBy { it.uuid }) {
             setNotificationCallback(char).with { _, data ->
+                if (parked) return@with
                 val hexData =
                     data.value?.joinToString(separator = " ", prefix = "0x") {
                         String.format("%02X", it)
@@ -335,6 +351,11 @@ private class GShockManagerImpl(
             device: BluetoothDevice,
             reason: Int,
         ) {
+            if (parked) {
+                connectionState = ConnectionState.DISCONNECTED
+                onParkedDrop()
+                return
+            }
             val end = ends.disconnected()
             if (end.reportsDrop) {
                 ProgressEvents.onNext("Disconnect", device)

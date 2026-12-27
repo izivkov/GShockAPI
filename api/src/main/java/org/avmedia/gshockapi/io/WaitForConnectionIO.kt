@@ -35,7 +35,8 @@ object WaitForConnectionIOFunctional {
      * No side effects - pure evaluation using Connection state.
      */
 
-    fun checkConnectionAlreadyEstablished(): String? = if (Connection.isConnected()) "OK" else null
+    fun checkConnectionAlreadyEstablished(deviceId: String? = null): String? =
+        if (Connection.isConnected() && isAboutActiveWatch(deviceId)) "OK" else null
 
     /**
      * Pure validator: Determines if connection attempt is already in progress.
@@ -43,7 +44,12 @@ object WaitForConnectionIOFunctional {
      * Returns true if Connection is already connecting to avoid duplicate attempts.
      * No side effects - pure state check.
      */
-    fun isConnectionAlreadyInProgress(): Boolean = Connection.isConnecting()
+    fun isConnectionAlreadyInProgress(deviceId: String? = null): Boolean =
+        Connection.isConnecting() && isAboutActiveWatch(deviceId)
+
+    /** With one link every request is about it; with several, only one that names no other watch. */
+    private fun isAboutActiveWatch(deviceId: String?): Boolean =
+        !Connection.multipleConnections || deviceId.isNullOrEmpty() || deviceId == Connection.activeAddress()
 
     /**
      * Pure builder: Creates success response.
@@ -72,7 +78,7 @@ object WaitForConnectionIO {
         context: Context,
         deviceId: String?,
     ): String {
-        WaitForConnectionIOFunctional.checkConnectionAlreadyEstablished()?.let { return it }
+        WaitForConnectionIOFunctional.checkConnectionAlreadyEstablished(deviceId)?.let { return it }
 
         val deferred = CompletableDeferred<String>()
         synchronized(this) {
@@ -81,7 +87,7 @@ object WaitForConnectionIO {
 
         setupConnectionListener() // MUST be before startConnection to avoid race
 
-        if (!WaitForConnectionIOFunctional.isConnectionAlreadyInProgress()) {
+        if (!WaitForConnectionIOFunctional.isConnectionAlreadyInProgress(deviceId)) {
             WatchDataListener.init()
             Connection.startConnection(context, deviceId)
         }
