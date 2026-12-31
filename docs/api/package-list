@@ -1,17 +1,5 @@
 $dokka.format:html-v1
 $dokka.linkExtension:html
-$dokka.location:////PointingToDeclaration/api/[root]/index.html
-$dokka.location:/CachedIO///PointingToDeclaration/api/[root]/-cached-i-o/index.html
-$dokka.location:/CachedIO/clearCache/#/PointingToDeclaration/api/[root]/-cached-i-o/clear-cache.html
-$dokka.location:/CachedIO/createKey/#kotlin.String/PointingToDeclaration/api/[root]/-cached-i-o/create-key.html
-$dokka.location:/CachedIO/get/#kotlin.String/PointingToDeclaration/api/[root]/-cached-i-o/get.html
-$dokka.location:/CachedIO/getOrNull/#kotlin.String/PointingToDeclaration/api/[root]/-cached-i-o/get-or-null.html
-$dokka.location:/CachedIO/put/#kotlin.String#kotlin.Any/PointingToDeclaration/api/[root]/-cached-i-o/put.html
-$dokka.location:/CachedIO/remove/#kotlin.String/PointingToDeclaration/api/[root]/-cached-i-o/remove.html
-$dokka.location:/CachedIO/request/#kotlin.String#kotlin.coroutines.SuspendFunction1[kotlin.String,TypeParam(bounds=[kotlin.Any])]/PointingToDeclaration/api/[root]/-cached-i-o/request.html
-$dokka.location:/CachedIO/set/#kotlin.String#kotlin.Function0[kotlin.Unit]/PointingToDeclaration/api/[root]/-cached-i-o/set.html
-$dokka.location:/CachedIOFunctional///PointingToDeclaration/api/[root]/-cached-i-o-functional/index.html
-$dokka.location:/CachedIOFunctional/createKey/#kotlin.String/PointingToDeclaration/api/[root]/-cached-i-o-functional/create-key.html
 $dokka.location:org.avmedia.gshockapi.io////PointingToDeclaration/api/org.avmedia.gshockapi.io/index.html
 $dokka.location:org.avmedia.gshockapi.io/ActivityFaceCodec///PointingToDeclaration/api/org.avmedia.gshockapi.io/-activity-face-codec/index.html
 $dokka.location:org.avmedia.gshockapi.io/ActivityFaceCodec/BYTES/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-activity-face-codec/-b-y-t-e-s.html
@@ -186,6 +174,18 @@ $dokka.location:org.avmedia.gshockapi.io/ButtonPressedIO/resetConnectionKind/#/P
 $dokka.location:org.avmedia.gshockapi.io/ButtonPressedIOFunctional///PointingToDeclaration/api/org.avmedia.gshockapi.io/-button-pressed-i-o-functional/index.html
 $dokka.location:org.avmedia.gshockapi.io/ButtonPressedIOFunctional/parseButtonPress/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-button-pressed-i-o-functional/parse-button-press.html
 $dokka.location:org.avmedia.gshockapi.io/ButtonPressedIOFunctional/parseConnectionKind/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-button-pressed-i-o-functional/parse-connection-kind.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO///PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/index.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/cancelPending/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/cancel-pending.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/clearCache/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/clear-cache.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/createKey/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/create-key.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/get/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/get.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/getOrNull/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/get-or-null.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/put/#kotlin.String#kotlin.Any/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/put.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/remove/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/remove.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/request/#kotlin.String#kotlin.coroutines.SuspendFunction1[kotlin.String,TypeParam(bounds=[kotlin.Any])]/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/request.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIO/set/#kotlin.String#kotlin.Function0[kotlin.Unit]/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o/set.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIOFunctional///PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o-functional/index.html
+$dokka.location:org.avmedia.gshockapi.io/CachedIOFunctional/createKey/#kotlin.String/PointingToDeclaration/api/org.avmedia.gshockapi.io/-cached-i-o-functional/create-key.html
 $dokka.location:org.avmedia.gshockapi.io/CountdownTimerCodec///PointingToDeclaration/api/org.avmedia.gshockapi.io/-countdown-timer-codec/index.html
 $dokka.location:org.avmedia.gshockapi.io/CountdownTimerCodec/BREATHING_BYTES/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-countdown-timer-codec/-b-r-e-a-t-h-i-n-g_-b-y-t-e-s.html
 $dokka.location:org.avmedia.gshockapi.io/CountdownTimerCodec/BREATHING_RANGE/#/PointingToDeclaration/api/org.avmedia.gshockapi.io/-countdown-timer-codec/-b-r-e-a-t-h-i-n-g_-r-a-n-g-e.html
