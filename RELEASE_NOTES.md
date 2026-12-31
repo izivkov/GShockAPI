@@ -1,3 +1,20 @@
+# GShockAPI Release Notes - v2.1.0
+
+## 📡 BLE & Connection Reliability
+- **Connection Confirmation**: Introduced `TimeAdjustmentIO.confirmConnection()` and `confirmsConnection` capability flag in `WatchInfo`. After setup completes on supported watch protocols (`StandardProtocol`), the library sends a confirmation packet so the watch LCD screen immediately stops flashing "Connecting" and returns to normal display.
+- **BLE Scan Optimization**: Optimized scanner settings and filters in `GShockScanner` for lower latency and reduced battery consumption during scanning windows.
+- **Connection Timeout Fault Tolerance**: Wrapped connection setup requests in `GShockAPI.waitForConnection()` to handle connection timeouts and GATT failures gracefully, emitting `ProgressEvents.onNext("ConnectionFailed")` instead of throwing uncaught coroutine crashes.
+
+## 🔒 Cache Safety & Read Timeouts
+- **Request Bounded Timeout**: Introduced a 10-second timeout (`READ_TIMEOUT_MS = 10_000L`) for individual cached watch reads in `CachedIO`. Prevents unanswered reads from locking key mutexes indefinitely.
+- **Disconnect Cleanup**: `CachedIO.cancelPending()` automatically cancels all pending reads of a dropped link upon disconnection, releasing key mutex locks immediately.
+
+## 🔊 Chirp API & App Testing
+- **Watch Chirp Function**: Added `chirp(times: Int)` on `IGShockAPI` / `GShockAPI` to trigger 1–3 chirps on the watch using the `0x01` Find Me command.
+- **Sample App Test Routine**: Added `runChirpTest()` into the `:app` sample application's test execution sequence.
+
+---
+
 # GShockAPI Release Notes - v2.0.6
 
 ## 🏃 DW-H5600 LifeLog & Sync Reliability (PR #18)

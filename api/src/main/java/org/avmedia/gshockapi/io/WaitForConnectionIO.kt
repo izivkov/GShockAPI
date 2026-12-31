@@ -1,6 +1,5 @@
 package org.avmedia.gshockapi.io
 
-import CachedIO
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -106,7 +105,6 @@ object WaitForConnectionIO {
         val eventActions =
             arrayOf(
                 EventAction("ConnectionSetupComplete") {
-                    CachedIO.clearCache()
                     completeCurrentWait(WaitForConnectionIOFunctional.getSuccessResponse())
                 },
                 EventAction("ApiError") {

@@ -1,6 +1,5 @@
 package org.avmedia.gshockapi.io
 
-import CachedIO
 import android.annotation.SuppressLint
 import android.os.Build
 import androidx.annotation.RequiresApi

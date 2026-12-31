@@ -10,6 +10,7 @@ This library provides an API to communicate to the Casio G-Shock watches via the
 - Get watch's battery level
 - Get Watch's temperature
 - Get/Set watch's Timer
+- Make watch chirp (1-3 times)
 - Get step count & LifeLog health data (DW-H5600, ABL-100 series)
 - Get workout tracking & activity session logs (DW-H5600)
 - Get sleep tracking & Nightly Recharge ANS metrics (DW-H5600)
@@ -52,7 +53,7 @@ allprojects {
 }
 
 dependencies {
-    implementation 'com.github.izivkov:GShockAPI:2.0.6'
+    implementation 'com.github.izivkov:GShockAPI:2.1.0'
 }
 ```
 

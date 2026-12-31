@@ -1,6 +1,6 @@
 package org.avmedia.gshockapi.ble
 
-import CachedIO
+import org.avmedia.gshockapi.io.CachedIO
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -336,6 +336,7 @@ private class GShockManagerImpl(
             reason: Int,
         ) {
             val end = ends.disconnected()
+            CachedIO.cancelPending()
             if (end.reportsDrop) {
                 ProgressEvents.onNext("Disconnect", device)
             } else {
@@ -578,6 +579,7 @@ private class GShockManagerImpl(
             writeCharacteristic(characteristic, data, writeType)
                 .done {
                     if (isStartupRead) Timber.i("Startup read write completed: request=0x$requestHex")
+                    if (handle == GetSetMode.SET) Timber.i("Write ok: request=0x$requestHex")
                     finished.complete(WriteResult(true))
                 }
                 .fail { _, status ->

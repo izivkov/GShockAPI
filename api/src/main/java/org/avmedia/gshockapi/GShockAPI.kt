@@ -1,6 +1,6 @@
 package org.avmedia.gshockapi
 
-import CachedIO
+import org.avmedia.gshockapi.io.CachedIO
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.os.Build

@@ -6,7 +6,6 @@
 
 package org.avmedia.gshockapi.io
 
-import CachedIO
 import org.avmedia.gshockapi.ble.GetSetMode
 import org.avmedia.gshockapi.casio.WatchLink
 
